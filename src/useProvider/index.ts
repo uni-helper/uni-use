@@ -17,12 +17,15 @@ export function useProvider(options?: UseProviderOptions) {
    * https://uniapp.dcloud.net.cn/api/plugins/provider?id=getprovider
    */
   return function getProvider(newOptions?: GetProviderOptions) {
-    return uni.getProvider(
-      reactive({
-        service: 'oauth',
-        ...unrefValue(options),
-        ...unrefValue(newOptions),
-      }),
-    )
+    // uni-app-x 只在 App 端实现 getProvider。
+    if (typeof (uni as Partial<Uni>).getProvider !== 'function') {
+      throw new TypeError('uni.getProvider is not supported on this platform')
+    }
+
+    return uni.getProvider({
+      service: 'oauth',
+      ...unrefValue(options),
+      ...unrefValue(newOptions),
+    })
   }
 }
