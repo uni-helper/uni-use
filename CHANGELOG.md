@@ -1,5 +1,45 @@
 # 改动日志
 
+## 0.21.0 (2026-12-06)
+
+本版本增加 uni-app-x 蒸汽模式支持，并修复状态机和拦截器的缺陷。没有破坏性更新。
+
+### 新功能
+
+- feat: 支持 uni-app-x 蒸汽模式（vapor + TypeScript）。不支持 VDOM 模式和 UTS。
+- feat: `usePreferredDark` 在 App 端读取 `getDeviceInfo().osTheme`，在 Web 和小程序读取 `getAppBaseInfo().hostTheme`。监听对应平台的变更事件。
+- feat: `usePreferredLanguage` 在 uni-app-x 的 App 端读取 `getDeviceInfo().osLanguage`。该字段没有变更事件。
+- feat: `useRouter` 的页面栈改用 `shallowRef`。`UniPage` 对象不再被包成响应式代理。
+- feat: `useRouter` 的路由值去掉前导斜杠。各平台的 `currentUrl` 和 `prevUrl` 格式一致。
+- feat: `useGlobalData` 不再把 `getApp()` 包进 `ref`。
+- feat: `package.json` 的 keywords 增加 `uni-app-x`。
+
+### 修复
+
+- fix: 修复 `waitFor` 在值已命中时的 TDZ 错误。修复前，`useRequest` 缺少 URL 时 `await` 永久挂起。
+- fix: 修复 `abort()` 后 `await` 挂起的问题。现在中止后 `await` 立即结束。
+- fix: 修复旧请求的迟到响应覆盖新结果的问题。success、fail 和 complete 都校验执行序号。
+- fix: 修复拦截器把同步接口的成功调用报成失败的问题。
+- fix: 修复拦截器修改调用方 options 对象的问题。复用同一对象时，回调不再重复包装。
+- fix: 修复 `useSelectorQuery` 把查询对象包成响应式代理的问题。
+- fix: 修复 `useNetwork` 在第一次读取前报告离线的问题。初始类型改为 `unknown`。
+- fix: `useProvider` 在不支持 `getProvider` 的平台抛出 `TypeError`。消息为 `uni.getProvider is not supported on this platform`。
+- fix: 删除传给原生 API 的选项对象上的 `reactive` 包装。
+
+### 重构
+
+- refactor: 7 个 `tryOn*` 函数共用 `retryBind`。删除重复的重试循环。
+- refactor: 删除 `useStorage` 中未使用的 `Data.watch` 字段。
+- refactor: `ConfigurableFlushSync` 改为 `ConfigurableFlush` 的别名。
+- refactor: 声明文件不再引用 `@dcloudio/uni-cli-shared`。
+
+### 文档
+
+- docs: 新增 [uni-app-x 支持](https://uni-helper.github.io/uni-use/guide/uni-app-x) 页面。页面列出最低版本、平台差异和已知限制。
+- docs: 全部注释和文档按 ASD-STE100 重写。
+- docs: 修正 `useQuery`、`useLoading`、`useScreenBrightness` 和 `useUploadFile` 的说明与示例。
+- docs: README 的构建说明改为链接，删除与指南重复的内容。
+
 ## 0.20.0 (2026-11-13)
 
 本版本包含破坏性更新。升级前，先读「破坏性更新」一节。
