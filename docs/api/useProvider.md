@@ -18,3 +18,9 @@ getProvider({
   /* 新配置 */
 })
 ```
+
+## 注意
+
+uni-app-x 只在 App 端实现 `uni.getProvider`。其他平台调用时抛出 `TypeError`。
+
+合并规则使用对象展开运算符。

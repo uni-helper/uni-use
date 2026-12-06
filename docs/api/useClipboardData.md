@@ -29,9 +29,4 @@ const clipboardData = useClipboardData('', { showToast: false })
 
 ## 注意
 
-const clipboardData = useClipboardData('', {
-  onError: (error) => {
-    console.log(error)
-  }
-})
-```
+uni-app-x 需要 App 4.71 或更高版本。

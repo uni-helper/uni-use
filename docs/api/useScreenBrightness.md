@@ -22,3 +22,13 @@ const screenBrightness = useScreenBrightness(0.5, {
   },
 })
 ```
+
+| 选项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `listenToScreenBrightnessChanges` | `true` | 监听 `setScreenBrightness` 引起的亮度变化 |
+| `onError` | `console.error` | 错误回调 |
+
+## 注意
+
+- uni-app-x 需要 App 5.08 或更高版本，鸿蒙 4.81 或更高版本。
+- Web 端不支持亮度。错误进入 `onError`。

@@ -35,7 +35,9 @@
 │   ├── exports.ts        # 桶文件，按字母序导出全部函数
 │   ├── index.ts          # 再导出 exports.ts，另加 uniuseAutoImports 和相关类型
 │   ├── types.ts          # 公共类型
-│   ├── utils.ts          # 内部工具函数，也对外导出
+│   ├── uni-task.ts       # 请求、下载和上传共用的状态机
+│   ├── uni-app-x.ts      # uni-app-x 新增且 @dcloudio/types 未声明的字段
+│   ├── utils.ts          # 内部工具函数，不对外导出
 │   └── <函数名>/
 │       └── index.ts      # 实现
 ├── test/

@@ -1,6 +1,8 @@
 # 开始
 
-`uni-app (vue3)` 组合式工具集。要求 `node >= 18`。
+`uni-app (vue3)` 组合式工具集，同时支持 `uni-app-x` 蒸汽模式。要求 `node >= 18`。
+
+全部函数的平台差异见 [uni-app-x 支持](/guide/uni-app-x)。
 
 ## 安装
 

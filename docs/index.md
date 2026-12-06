@@ -4,7 +4,7 @@ layout: home
 hero:
   name: UniUse
   text: uni-app 组合式工具集
-  tagline: 为 uni-app 量身打造的组合式工具集
+  tagline: uni-app 和 uni-app-x 的 Composition API 工具集
   image:
     src: /logo.svg
     alt: UniUse

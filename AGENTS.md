@@ -1,6 +1,6 @@
 # uni-use
 
-`@uni-helper/uni-use` 是 uni-app（Vue 3）的组合式工具集，每个函数一个目录，构建成单个 npm 包。根 `package.json` 就是发布包；workspace 里另外挂了 `docs`（文档站）和 `playground`（演示项目）。
+`@uni-helper/uni-use` 是 uni-app（Vue 3）和 uni-app-x 蒸汽模式的组合式工具集。每个函数一个目录。构建产物是一个 npm 包。根 `package.json` 就是发布包。workspace 里还有 `docs`（文档站）和 `playground`（演示项目）。
 
 ## Project
 
@@ -41,18 +41,19 @@ pnpm -C playground dev:h5   # 跑 playground，其它平台脚本见 playground/
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/<函数名>/index.ts` | 一个函数一个目录，实现写在 `index.ts` |
-| `src/exports.ts` | 桶文件，按字母序 `export * from` 每个函数 |
-| `src/index.ts` | 再导出 `exports.ts`，另加 `uniuseAutoImports`、`UniUseAutoImports`（已废弃）和相关类型 |
-| `docs/api/<函数名>.md` | 该函数的文档页，文件名就是站内路由 `/api/<函数名>` |
-| `docs/api/index.md` | 文档站的函数列表页，路由 `/api/` |
-| `src/utils.ts` | 内部工具，含替代 VueUse 的 `unrefValue`、`toValueRef`、`tryOnMounted`、`watchWithFilter`、`waitFor`、`useIntervalFn`；不对外导出 |
-| `src/uni-task.ts` | 请求 / 下载 / 上传共用的状态机（`createUniTask`），对外暴露 `data`、`response`、`error`、三个状态 ref、`abort` 和按需新建的 thenable；不对外导出 |
-| `src/types.ts` | 公共类型，含 `ConfigurableEventFilter`、`ConfigurableFlush`、`RemovableRef` 等原先来自 VueUse 的类型 |
-| `test/<函数名>.test.ts` | 测试，和源码分开放，只有部分函数有 |
-| `test/setup.ts` | 从 `@dcloudio/uni-h5` 取 `uni` 挂到全局，固定 `UNI_PLATFORM=h5`，每个用例前清空 DOM |
-| `test/mount.ts`、`test/index.ts` | `mount` / `useSetup` / `useInjectedSetup`，挂载组件的测试辅助 |
-| `test/env.d.ts` | `@dcloudio/uni-h5`、`@dcloudio/uni-h5-vue` 的模块声明（两个包只发 JS） |
+| `src/<函数名>/index.ts` | 一个函数一个目录。实现在 `index.ts` |
+| `src/exports.ts` | 桶文件。按字母序 `export * from` 每个函数 |
+| `src/index.ts` | 再导出 `exports.ts`。另加 `uniuseAutoImports`、`UniUseAutoImports`（已废弃）和相关类型 |
+| `docs/api/<函数名>.md` | 函数的文档页。文件名就是站内路由 `/api/<函数名>` |
+| `docs/api/index.md` | 文档站的函数列表页。路由是 `/api/` |
+| `src/utils.ts` | 内部工具。含替代 VueUse 的 `unrefValue`、`toValueRef`、`tryOnMounted`、`watchWithFilter`、`waitFor`、`useIntervalFn`、`retryBind`。不对外导出 |
+| `src/uni-task.ts` | 请求、下载和上传共用的状态机（`createUniTask`）。对外暴露 `data`、`response`、`error`、三个状态 ref、`abort` 和按需新建的 thenable。不对外导出 |
+| `src/types.ts` | 公共类型。含 `ConfigurableEventFilter`、`ConfigurableFlush`、`RemovableRef` 等原先来自 VueUse 的类型 |
+| `src/uni-app-x.ts` | uni-app-x 新增、`@dcloudio/types` 未声明的字段和方法（主题、系统语言）。只在运行时判断后调用。不对外导出 |
+| `test/<函数名>.test.ts` | 测试。和源码分开放。只有部分函数有 |
+| `test/setup.ts` | 从 `@dcloudio/uni-h5` 取 `uni` 挂到全局。固定 `UNI_PLATFORM=h5`。每个用例前清空 DOM |
+| `test/mount.ts`、`test/index.ts` | `mount`、`useSetup` 和 `useInjectedSetup`。挂载组件的测试辅助 |
+| `test/env.d.ts` | `@dcloudio/uni-h5` 和 `@dcloudio/uni-h5-vue` 的模块声明。两个包只发 JS |
 | `vitest.config.ts` | 测试配置：alias、内联规则、jsdom、`singleFork` |
 | `docs/package.json` | 文档站是独立 workspace 包。`vitepress` 的 root 是 `docs` |
 | `docs/.vitepress/config.ts` | 站点配置。`cleanUrls` 去掉 `.html` 后缀。侧边栏用 tinyglobby 扫 `docs/api/*.md` 生成 |
@@ -83,10 +84,11 @@ pnpm -C playground dev:h5   # 跑 playground，其它平台脚本见 playground/
 
 ## Conventions
 
-- ESLint 用 `@uni-helper/eslint-config`（套在 `@antfu/eslint-config` 上的一层）。它的默认风格不带分号，仓库已经按它整体格式化过；`eslint.config.js` 里只做了三处调整：关掉 `ts/explicit-function-return-type`（库的返回值靠 TS 推导）、开放 playground 的 `no-console`、关掉 `pnpm-workspace.yaml` 的 `pnpm/yaml-enforce-settings`。`.vscode/settings.json` 关掉了保存时格式化，只跑 ESLint 修复。
-- `pnpm lint` 只报不改，`pnpm lint:fix` 才会写文件，提交前跑 `lint` 确认干净。
-- `docs/.vitepress/config.ts` 用 tinyglobby 的 `glob` 扫 `src` 下的 markdown，不再引入 fast-glob。
-- 注释、JSDoc、提交信息、文档统一用中文；函数文件头部 JSDoc 写一句话说明和官方文档链接。
-- 提交遵循 Conventional Commits，没有钩子检查格式。`release.yml` 按 `feat`、`fix`、`docs`、`perf` 前缀提取发布说明，写错前缀的提交不会出现在 Release 里。
-- `UniUseAutoImports` 已标记 `@deprecated`，新代码用 `uniuseAutoImports()`。
-- `CHANGELOG.md` 由维护者手动补，发布流程不会写它；`release.yml` 每次发布时临时生成提交摘录作为 Release 正文。改版本号时顺手补一节。
+- ESLint 用 `@uni-helper/eslint-config`（套在 `@antfu/eslint-config` 上的一层）。默认风格不带分号。仓库已按它整体格式化。`eslint.config.js` 只有三处调整：关掉 `ts/explicit-function-return-type`（返回值靠 TS 推导）、开放 playground 的 `no-console`、关掉 `pnpm-workspace.yaml` 的 `pnpm/yaml-enforce-settings`。`.vscode/settings.json` 关掉保存时格式化，只跑 ESLint 修复。
+- `pnpm lint` 只报告，不修改。`pnpm lint:fix` 才写文件。提交前运行 `lint`，确认没有错误。
+- `docs/.vitepress/config.ts` 用 tinyglobby 的 `glob` 扫 markdown。不引入 fast-glob。
+- **注释、JSDoc、提交信息和文档使用中文。** 行文按 ASD-STE100：短句、主动语态、一个句子表达一个意思。函数文件头部 JSDoc 写一句话说明和官方文档链接。
+- 提交遵循 Conventional Commits。没有钩子检查格式。`release.yml` 按 `feat`、`fix`、`docs` 和 `perf` 前缀提取发布说明。前缀写错的提交不会出现在 Release 里。
+- `UniUseAutoImports` 已标记 `@deprecated`。新代码用 `uniuseAutoImports()`。
+- `CHANGELOG.md` 由维护者手动补。发布流程不写它。`release.yml` 每次发布时临时生成提交摘录，作为 Release 正文。改版本号时同时补一节。
+- 只支持 uni-app-x 蒸汽模式（vapor）和 TypeScript。不支持 uni-app-x VDOM 模式和 UTS。不要加入 `@dcloudio/uni-app-x` 依赖。

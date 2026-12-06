@@ -15,7 +15,7 @@
   <a href="https://github.com/edwinhuish"><img src="https://img.shields.io/badge/Maintainer-edwinhuish-blue?style=for-the-badge" alt="Maintainer"></a>
 </p>
 
-`uni-app (vue3)` 组合式工具集。要求 `node >= 18`。
+`uni-app (vue3)` 组合式工具集，同时支持 `uni-app-x` 蒸汽模式。要求 `node >= 18`。
 
 也可以直接询问 AI <a href="https://deepwiki.com/uni-helper/uni-use"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>。
 
