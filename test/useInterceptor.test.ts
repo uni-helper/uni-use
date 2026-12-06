@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useInterceptor } from '../src/useInterceptor'
 
 describe('useInterceptor', () => {
@@ -59,6 +59,31 @@ describe('useInterceptor', () => {
     const returnVal = uni.getStorageSync(key)
 
     expect(returnVal).toBe('b')
+
+    stop()
+  })
+})
+
+describe('useInterceptor 回调', () => {
+  it('同步接口正常返回时不调用 fail', () => {
+    const fail = vi.fn()
+    const stop = useInterceptor('setStorageSync', { fail })
+
+    uni.setStorageSync('interceptor-sync', 'a')
+
+    expect(fail).not.toHaveBeenCalled()
+
+    stop()
+  })
+
+  it('不修改调用方传入的 options', () => {
+    const stop = useInterceptor('getStorage', {})
+    const success = vi.fn()
+    const options = { key: 'interceptor-options', success }
+
+    uni.getStorage(options)
+
+    expect(options.success).toBe(success)
 
     stop()
   })

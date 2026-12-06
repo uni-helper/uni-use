@@ -9,7 +9,7 @@ type FunctionKeys<T> = {
 type UniMethod = FunctionKeys<Uni>
 
 export interface InterceptorOptions<F extends UniMethod = UniMethod> {
-  /** 返回 false 则终止执行 */
+  /** 返回 false 时终止执行 */
   invoke?: (args: Parameters<Uni[F]>) => void | boolean
 
   success?: Parameters<Uni[F]>[0]['success'] | ReturnType<Uni[F]>
@@ -23,33 +23,32 @@ const globalInterceptors: Record<string, Record<string, InterceptorOptions>> = {
 const originMethods = {} as Record<UniMethod, any>
 
 /**
- * 包装uni-app中的方法，添加拦截器功能
+ * 包装 uni-app 方法，加入拦截器功能
  *
- * @param method uni-app中的方法名
+ * @param method 方法名
  * @returns 包装后的方法
  */
 function wrappMethod(method: UniMethod): Uni[UniMethod] {
-  // 判断是否已经包装过
+  // 已包装过时不重复包装
   if (method in originMethods) {
-    // 直接返回
+    // 直接返回现有方法
     return uni[method]
   }
 
-  // 获取原始方法
+  // 保存原始方法
   const origin = uni[method]
-  // 记录原始方法
   originMethods[method] = origin
-  // 原函数的类型定义
+  // 原函数的类型
   type FN = typeof origin
 
-  // 开始包裹函数
+  // 包装函数
   uni[method] = ((...args: Parameters<FN>) => {
-    // 获取拦截器
+    // 取当前方法的拦截器
     const interceptors = globalInterceptors[method] || {}
-    // 实际起作用的拦截器
+    // 本次生效的拦截器
     const effectInterceptors: InterceptorOptions<UniMethod>[] = []
 
-    // invoke 在函数执行前运行，返回false则终止此拦截器执行后续的 success / fail / complete 回调
+    // invoke 在函数执行前运行。返回 false 时跳过本拦截器的后续回调。
     for (const [_key, interceptor] of Object.entries(interceptors)) {
       if (interceptor.invoke && interceptor.invoke(args) === false) {
         continue
@@ -60,13 +59,14 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
 
     /**
      * 判断函数是否符合异步函数的参数
-     * 含有 success / fail / complete 的async函数将不会返回promise
+     * 含 success / fail / complete 的调用不返回 Promise
      * @see https://uniapp.dcloud.net.cn/api/#api-promise-%E5%8C%96
      */
     const hasAsyncOption = args.length === 1 && ((args[0] as any).success || (args[0] as any).fail || (args[0] as any).complete)
 
     if (hasAsyncOption) {
-      const opt = args[0]
+      // 克隆一份再挂回调。避免修改调用方复用的对象。
+      const opt = { ...args[0] }
 
       const oldSuccess = opt.success
       opt.success = (result: any) => {
@@ -98,9 +98,9 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
       try {
         const result = (origin as any)(...args)
 
-        // is promise
+        // 是 Promise
         if (isThenable(result)) {
-          // 如果返回值是 Promise，则将回调挂载在 Promise 上，直接返回当前 Promise
+          // 返回值是 Promise 时，把回调挂在它上面，并直接返回。
           return result.then((res: any) => {
             for (const interceptor of effectInterceptors) {
               interceptor.success && interceptor.success(res)
@@ -114,7 +114,7 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
           })
         }
 
-        // 不是 Promise，且未报错，执行 success 回调
+        // 不是 Promise 且没有报错。执行 success 回调。
         for (const interceptor of effectInterceptors) {
           interceptor.success && interceptor.success(result)
         }
@@ -122,13 +122,13 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
         return result
       }
       catch (err: any) { // only catch for not thenable
-        // 不是 Promise，且报错，执行 fail 回调
+        // 不是 Promise 且报错。执行 fail 回调。
         for (const interceptor of effectInterceptors) {
           interceptor.fail && interceptor.fail(err)
         }
       }
       finally { // finally for ALL (thenable and normal)
-        // 无论是否 Promise 都执行的 complete 回调
+        // 无论是否 Promise 都执行 complete 回调。
         for (const interceptor of effectInterceptors) {
           interceptor.complete && interceptor.complete()
         }
@@ -140,12 +140,14 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
 }
 
 /**
- * 注册拦截器，在活跃的 effect 作用域停止时自动移除
+ * 注册拦截器
  *
- * https://cn.vuejs.org/api/reactivity-advanced.htmlSeffectscope
+ * 活跃的 effect 作用域停止时自动移除。
+ *
+ * https://cn.vuejs.org/api/reactivity-advanced.html#effectscope
  */
 export function useInterceptor<F extends UniMethod>(method: F, interceptor: InterceptorOptions<F>): () => void {
-  // 包裹、封装函数，注入拦截器操作
+  // 包装函数并注入拦截器
   wrappMethod(method)
 
   globalInterceptors[method] = globalInterceptors[method] || {}

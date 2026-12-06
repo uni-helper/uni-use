@@ -4,7 +4,7 @@ import { tryOnScopeDispose } from '../tryOnScopeDispose'
 
 export type NetworkType = 'ethernet' | 'none' | 'wifi' | 'unknown' | '2g' | '3g' | '4g' | '5g'
 
-/** `useNetwork` 的返回值 */
+/** useNetwork 的返回值。 */
 export interface UseNetworkReturn {
   type: Ref<NetworkType>
   isWifi: ComputedRef<boolean>
@@ -24,7 +24,8 @@ export interface UseNetworkReturn {
  * https://uniapp.dcloud.net.cn/api/system/network.html
  */
 export function useNetwork(): UseNetworkReturn {
-  const type = ref<NetworkType>('none')
+  // 第一次读取前用 unknown。不能先报离线。
+  const type = ref<NetworkType>('unknown')
   const isWifi = computed(() => type.value === 'wifi')
   const is2g = computed(() => type.value === '2g')
   const is3g = computed(() => type.value === '3g')

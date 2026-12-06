@@ -5,44 +5,47 @@ import type {
   EventFilter,
   Fn,
   MaybeComputedRef,
+  TryOptions,
 } from './types'
 import { computed, getCurrentInstance, isRef, onMounted, ref, unref, watch } from 'vue'
 import { tryOnScopeDispose } from './tryOnScopeDispose'
 import { useRouter } from './useRouter'
 
 /**
- * 判断一个值是否为字符串类型
+ * 判断值是否为字符串
  *
  * @param val 待判断的值
- * @returns 如果值是字符串类型，则返回true；否则返回false
+ * @returns 是字符串时返回 true，否则返回 false
  */
 export function isString(val: unknown): val is string {
   return typeof val === 'string'
 }
 
 /**
- * 判断一个值是否为函数类型
+ * 判断值是否为函数
  *
- * @template T 函数的类型
+ * @template T 函数类型
  * @param val 待判断的值
- * @returns 如果值为函数类型，则返回 true，否则返回 false
+ * @returns 是函数时返回 true，否则返回 false
  */
 export function isFunction<T extends (...args: any[]) => any>(val: any): val is T {
   return typeof val === 'function'
 }
 
 /**
- * 一个空函数，不执行任何操作。
+ * 空函数。它不执行任何操作。
  */
 export function noop(): void {}
 
 /**
- * 解析路径
+ * 解析相对路径
  *
- * @param target 目标路径（不含domain）
- * @param current 当前路径（不含domain），默认为当前页面路由
+ * 目标路径以 / 开头时直接返回。当前路径缺失时读取当前页面路由。
+ *
+ * @param target 目标路径，不含域名
+ * @param current 当前路径，不含域名，默认取当前页面路由
  * @returns 解析后的路径
- * @throws 当当前路径未定义且无法找到时，抛出错误
+ * @throws 当前路径不存在时抛出错误
  */
 export function pathResolve(target: string, current?: string): string {
   // 如果目标路径已经是绝对路径，则直接返回
@@ -114,29 +117,55 @@ export function pathResolve(target: string, current?: string): string {
 }
 
 /**
- * 延迟执行一段时间
+ * 等待一段时间
  *
- * @param ms 延迟时间，单位为毫秒，默认为0，即不延迟
- * @returns 返回一个Promise对象
+ * @param ms 等待时长，单位毫秒，默认 0
+ * @returns 等待结束后 resolve
  */
 export function sleep(ms = 0): Promise<void> {
   return new Promise<void>(resolve => setTimeout(resolve, ms))
 }
 
 /**
- * 判断传入的对象是否是具有 .then 方法的 Thenable 类型
+ * 按间隔重试，直到绑定成功或用完次数
  *
- * @param promise 需要判断的对象
- * @returns 如果传入的对象具有 .then 方法，则返回 true；否则返回 false
+ * @param bind 执行一次绑定，成功返回 true
+ * @param options 重试次数和间隔
+ * @returns 绑定成功返回 true
  */
-export function isThenable(promise: any): boolean {
-  return typeof promise.then === 'function'
+export async function retryBind(bind: () => boolean, options: TryOptions = {}): Promise<boolean> {
+  const { retry = 3, interval = 500 } = options
+  for (let circle = 1; circle <= retry; circle++) {
+    if (bind()) {
+      return true
+    }
+    if (circle < retry) {
+      await sleep(interval)
+    }
+  }
+  return false
 }
 
 /**
- * 创建一个只执行一次的函数包装器
- * @param fn 需要包装的原始函数
- * @returns 返回一个新的函数，该函数只会执行一次原始函数，后续调用将返回第一次执行的结果
+ * 判断一个值是否带 then 方法
+ *
+ * 同步接口返回 undefined，不能直接读 then
+ *
+ * @param value 待判断的值
+ * @returns 带 then 方法时返回 true
+ */
+export function isThenable(value: unknown): boolean {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+    return false
+  }
+  return 'then' in value && typeof value.then === 'function'
+}
+
+/**
+ * 包装函数，让它只执行一次
+ *
+ * @param fn 原始函数
+ * @returns 新函数。它只在第一次调用时执行 fn，后续调用返回第一次的结果
  */
 export function once<F extends (...args: any[]) => any>(fn: F, ctx: unknown = null): F {
   let res: any
@@ -153,9 +182,9 @@ export function once<F extends (...args: any[]) => any>(fn: F, ctx: unknown = nu
 }
 
 /**
- * 取出 MaybeRefOrGetter 的值
+ * 读取 MaybeRefOrGetter 的当前值
  *
- * 替代 `@vueuse/core` 的 `resolveUnref`（v14 起已移除）
+ * 替代 `@vueuse/core` 的 `resolveUnref`。该函数从 v14 起移除。
  *
  * @param value ref、getter 或普通值
  * @returns 当前值
@@ -167,9 +196,9 @@ export function unrefValue<T>(value: MaybeComputedRef<T>): T {
 }
 
 /**
- * 把 MaybeRefOrGetter 统一成 Ref，getter 会转成 computed
+ * 把 MaybeRefOrGetter 转成 Ref
  *
- * 替代 `@vueuse/core` 的 `resolveRef`（v14 起已移除）
+ * getter 会转成 computed。替代 `@vueuse/core` 的 `resolveRef`。该函数从 v14 起移除。
  *
  * @param value ref、getter 或普通值
  * @returns 对应的 ref
@@ -184,7 +213,7 @@ export function toValueRef<T>(value: MaybeComputedRef<T>): Ref<T> {
 }
 
 /**
- * 在组件里走 onMounted，不在组件里立即执行
+ * 在组件里注册 onMounted，在组件外立即执行
  *
  * @param fn 要执行的函数
  */
@@ -198,9 +227,9 @@ export function tryOnMounted(fn: Fn): void {
 }
 
 /**
- * 包装回调，按 eventFilter 决定是否执行
+ * 按 eventFilter 包装回调
  *
- * 回调被包成 Promise，filter 可以据此做防抖、节流或直接丢弃这次触发
+ * 包装后的回调返回 Promise。filter 可以据此防抖、节流或丢弃本次触发。
  */
 function createFilterWrapper<T extends Fn>(filter: EventFilter, fn: T): T {
   return function (this: unknown, ...args: Parameters<T>) {
@@ -215,11 +244,11 @@ function createFilterWrapper<T extends Fn>(filter: EventFilter, fn: T): T {
 /**
  * 带 eventFilter 的 watch
  *
- * 替代 `@vueuse/core` 的 `watchWithFilter`
+ * 替代 `@vueuse/core` 的 `watchWithFilter`。
  *
  * @param source 监听源
  * @param cb 回调
- * @param options 除 eventFilter 外的选项直接透传给 watch
+ * @param options 除 eventFilter 外的选项直接传给 watch
  * @returns 停止监听的函数
  */
 export function watchWithFilter<T>(
@@ -229,37 +258,45 @@ export function watchWithFilter<T>(
 ): WatchStopHandle {
   const { eventFilter, ...watchOptions } = options
   const filtered = createFilterWrapper(eventFilter ?? (invoke => invoke()), cb)
-  // watch 的重载要求回调签名精确匹配，这里的包装已经由 createFilterWrapper 保证
+  // watch 的重载要求回调签名匹配。这里的包装由 createFilterWrapper 保证。
   return watch(source, filtered as unknown as (value: T, oldValue: T | undefined) => void, watchOptions)
 }
 
 /**
- * 等待监听源的值变成指定值
+ * 等待监听源变成指定值
  *
- * 替代 `@vueuse/core` 的 `until(source).toBe(value)`
+ * 替代 `@vueuse/core` 的 `until(source).toBe(value)`。
  *
  * @param source 监听源
  * @param value 目标值，按 `===` 比较
- * @returns 命中目标值时 resolve
+ * @returns 值命中目标时 resolve
  */
 export function waitFor<T>(source: WatchSource<T>, value: T): Promise<T> {
   return new Promise<T>((resolve) => {
-    const stop = watch(source, (current) => {
-      if (current === value) {
-        stop()
-        resolve(current)
+    let settled = false
+    // immediate 可能同步命中，此时 watch 还没有返回句柄
+    const handle: { stop?: WatchStopHandle } = {}
+    handle.stop = watch(source, (current) => {
+      if (current !== value) {
+        return
       }
+      settled = true
+      handle.stop?.()
+      resolve(current)
     }, {
       flush: 'sync',
       immediate: true,
     })
+    if (settled) {
+      handle.stop()
+    }
   })
 }
 
 /**
- * 带暂停、恢复的 setInterval，组件作用域销毁时自动清理
+ * 带暂停和恢复的 setInterval
  *
- * 替代 `@vueuse/core` 的 `useIntervalFn`，只保留本仓库用到的能力
+ * 组件作用域销毁时自动清理。替代 `@vueuse/core` 的 `useIntervalFn`，只保留本仓库用到的能力。
  *
  * @param cb 每次触发的回调
  * @param interval 间隔毫秒数，小于等于 0 时不启动

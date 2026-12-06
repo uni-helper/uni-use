@@ -1,18 +1,18 @@
 import type { Ref } from 'vue'
-import { getCurrentInstance, onMounted, ref } from 'vue'
+import { getCurrentInstance, onMounted, shallowRef } from 'vue'
 
 export type SelectAll = boolean
 export type QueryResult<M extends SelectAll> = M extends true ? UniApp.NodeInfo[] : UniApp.NodeInfo
 
-/** `useSelectorQuery` 的返回值 */
+/** useSelectorQuery 的返回值。 */
 export interface UseSelectorQueryReturn {
   /** 节点查询对象 */
   query: Ref<UniApp.SelectorQuery | undefined>
-  /** 拿到可用的查询对象，没有就初始化一个 */
+  /** 获取查询对象。没有时先初始化。 */
   getQuery: () => UniApp.SelectorQuery
   /** 选中节点 */
   select: (selector: string | UniApp.NodesRef, all?: SelectAll) => UniApp.NodesRef
-  /** 选中节点，同 select */
+  /** 选中节点。同 select。 */
   getNode: (selector: string | UniApp.NodesRef, all?: SelectAll) => UniApp.NodesRef
   /** 获取节点布局信息 */
   getBoundingClientRect: <T extends SelectAll = false, R = QueryResult<T>>(
@@ -37,9 +37,10 @@ export interface UseSelectorQueryReturn {
 }
 
 export function useSelectorQuery(): UseSelectorQueryReturn {
-  const query = ref<UniApp.SelectorQuery>()
+  // 查询对象可能由原生实现提供。不用 ref 包成代理。
+  const query = shallowRef<UniApp.SelectorQuery>()
 
-  // 尝试初始化一次，覆盖该方法在 onMounted 之后调用的情况
+  // 先初始化一次。覆盖 onMounted 之后才调用本函数的情况。
   initQuery()
   onMounted(initQuery)
 

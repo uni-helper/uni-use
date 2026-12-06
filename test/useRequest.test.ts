@@ -3,20 +3,20 @@ import { nextTick, ref } from 'vue'
 import { useRequest } from '../src/useRequest'
 
 describe('useRequest', () => {
-  // Mock request task
+  // 模拟请求任务
   const mockRequestTask = {
     abort: vi.fn(),
     onHeadersReceived: vi.fn(),
     offHeadersReceived: vi.fn(),
   }
 
-  // Setup spy on uni.request before each test
+  // 每个用例前替换 uni.request
   let requestSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
     requestSpy = vi.spyOn(uni, 'request')
     requestSpy.mockImplementation(({ success }: any) => {
-      // 默认模拟成功的响应
+      // 默认返回成功响应
       setTimeout(() => {
         success?.({
           data: { message: 'success' },
@@ -71,7 +71,7 @@ describe('useRequest', () => {
     expect(requestSpy).toHaveBeenCalledOnce()
     expect(req.isLoading.value).toBe(true)
 
-    // 等待请求完成
+    // 等请求完成
     await req
 
     expect(req.isFinished.value).toBe(true)
@@ -96,7 +96,7 @@ describe('useRequest', () => {
     expect(requestSpy).toHaveBeenCalledOnce()
     expect(req.isLoading.value).toBe(true)
 
-    // 等待请求完成
+    // 等请求完成
     await req
 
     expect(req.isFinished.value).toBe(true)
@@ -105,7 +105,7 @@ describe('useRequest', () => {
   })
 
   it('should handle request errors correctly', async () => {
-    // 模拟失败的请求
+    // 模拟失败请求
     requestSpy.mockImplementation(({ fail }: any) => {
       setTimeout(() => {
         fail?.({
@@ -120,7 +120,7 @@ describe('useRequest', () => {
     expect(requestSpy).toHaveBeenCalledOnce()
     expect(req.isLoading.value).toBe(true)
 
-    // 等待请求完成
+    // 等请求完成
     await req.catch(() => {
       // 忽略错误
     })
@@ -173,7 +173,7 @@ describe('useRequest', () => {
     req.data.value = { message: 'modified' }
     expect(req.data.value).toEqual({ message: 'modified' })
 
-    // 模拟失败的请求
+    // 模拟失败请求
     requestSpy.mockImplementation(({ fail }: any) => {
       setTimeout(() => {
         fail?.({
@@ -185,21 +185,21 @@ describe('useRequest', () => {
 
     await req.execute().catch(() => {})
 
-    // 数据应该被重置为初始值
+    // 数据重置为初始值
     expect(req.data.value).toEqual(initialData)
   })
 
   it('should call onSuccess callback on successful request', async () => {
     const onSuccess = vi.fn()
 
-    // 等待请求完成
+    // 等请求完成
     await useRequest('/api/test', {}, { onSuccess })
 
     expect(onSuccess).toHaveBeenCalledWith({ message: 'success' })
   })
 
   it('should call onError callback on failed request', async () => {
-    // 模拟失败的请求
+    // 模拟失败请求
     requestSpy.mockImplementation(({ fail }: any) => {
       setTimeout(() => {
         fail?.({
@@ -218,7 +218,7 @@ describe('useRequest', () => {
   it('should call onFinish callback when request finishes', async () => {
     const onFinish = vi.fn()
 
-    // 等待请求完成
+    // 等请求完成
     await useRequest('/api/test', {}, { onFinish })
 
     expect(onFinish).toHaveBeenCalled()
@@ -246,5 +246,53 @@ describe('useRequest', () => {
     await req.execute()
 
     expect(req.data.value).toEqual({ message: 'success-2' })
+  })
+})
+
+describe('useRequest 状态机', () => {
+  it('没有 URL 时 execute 返回的 thenable 以错误拒绝', async () => {
+    const req = useRequest()
+
+    // 没有 URL 时 execute 不需要参数。类型签名按有 URL 的情况声明。
+    const execute = req.execute as () => Promise<unknown>
+
+    await expect(execute()).rejects.toEqual({
+      errMsg: 'Invalid URL provided for uni.request.',
+    })
+  })
+
+  it('abort 之后 await 不会挂起', { timeout: 1000 }, async () => {
+    const task = {
+      abort: vi.fn(),
+    }
+    vi.spyOn(uni, 'request').mockImplementation((() => task) as any)
+
+    const req = useRequest('/api/abort')
+
+    req.abort()
+
+    await expect(Promise.resolve(req)).resolves.toBeDefined()
+  })
+
+  it('旧请求的迟到响应不覆盖新请求', async () => {
+    const calls: any[] = []
+    const task = {
+      abort: vi.fn(),
+    }
+    vi.spyOn(uni, 'request').mockImplementation(((options: any) => {
+      calls.push(options)
+      return task
+    }) as any)
+
+    const req = useRequest('/api/a', {}, { immediate: false })
+
+    req.execute()
+    req.execute()
+
+    const response = { statusCode: 200, header: {}, cookies: [] }
+    calls[1].success({ ...response, data: 'new' })
+    calls[0].success({ ...response, data: 'old' })
+
+    expect(req.data.value).toBe('new')
   })
 })
