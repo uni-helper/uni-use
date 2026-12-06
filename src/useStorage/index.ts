@@ -1,4 +1,4 @@
-import type { Ref, WatchStopHandle } from 'vue'
+import type { Ref } from 'vue'
 import type { ConfigurableEventFilter, ConfigurableFlush, MaybeComputedRef, RemovableRef } from '../types'
 import { effectScope, ref, shallowRef } from 'vue'
 import { tryOnScopeDispose } from '../tryOnScopeDispose'
@@ -82,84 +82,80 @@ interface Data<T> extends Ref<T> {
   isUpdating: boolean
   serializer: Serializer<T>
   default: T
-  /** 写入 storage 的 timer */
+  /** 写入 storage 的定时器 */
   timer: NodeJS.Timeout | undefined
-  /** 是否监听外部引起的 storage 变化 */
+  /** 监听外部引起的 storage 变化 */
   listen: boolean
-  /** 刚由 storage 同步进来的值，watcher 遇到它就跳过回写 */
+  /** 刚从 storage 同步进来的值。watcher 见到它就跳过回写。 */
   syncedValue: T | undefined
   hasSyncedValue: boolean
-  /** data 修改监听器 */
-  watch: WatchStopHandle
   read: () => T
   write: (val: T) => void
-  /** 根据 storage 的值，刷新变量。 */
+  /** 按 storage 的值刷新变量。 */
   refresh: () => Data<T>
-  /** 将变量的值写入 storage */
+  /** 把变量的值写入 storage。 */
   sync: () => void
-  /** 清除写入操作的timer */
+  /** 清除写入定时器。 */
   clearTimer: () => void
-  /** 使用 raw 值更新 data */
+  /** 用原始值更新 data。 */
   updateByRaw: (raw: string | null | undefined) => void
 }
 
 const store = new Map<string, Data<any>>()
 
 let interceptorsInstalled = false
-/** 拦截器要活到进程结束，所以挂在一个不会被 stop 的独立作用域上 */
+/** 拦截器必须活到进程结束。把它挂在独立作用域上，该作用域不会被 stop。 */
 const detachedScope = effectScope(true)
 
 export interface UseStorageOptions<T> extends ConfigurableEventFilter, ConfigurableFlush {
   /**
-   * 是否监听深层变化
+   * 监听深层变化
    *
    * @default true
    */
   deep?: boolean
   /**
-   * 是否监听 setStorage、removeStorage 和 clearStorage 引起的本地缓存变化
+   * 监听 setStorage、removeStorage 和 clearStorage 引起的本地缓存变化
    *
    * @default true
    */
   listenToStorageChanges?: boolean
   /**
-   * 当本地缓存不存在时，是否把默认值写入缓存
+   * 本地缓存没有值时，把默认值写入缓存
    *
-   * @deprecated 变量ref和storage是响应式的，当storage没值，返回带默认值的ref必然会写入storage
+   * @deprecated ref 和 storage 保持响应式。storage 没有值时，带默认值的 ref 必然写入 storage
    * @default true
    */
   writeDefaults?: boolean
   /**
-   * 是否合并默认值和本地缓存值
+   * 合并默认值和本地缓存值
    *
-   * 当设置为 true 时，浅合并对象
-   *
-   * 你也可以传一个方法来自定义合并
+   * 值为 true 时浅合并对象。也可以传入函数，自定义合并。
    *
    * @default false
    */
   mergeDefaults?: boolean | ((storageValue: T, defaults: T) => T)
-  /** 自定义数据序列化 */
+  /** 自定义序列化 */
   serializer?: Serializer<T>
   /**
    * 错误回调
    *
-   * 默认用 `console.error` 打印错误
+   * 默认用 `console.error` 打印。
    */
   onError?: (error: unknown) => void
   /**
-   * 是否使用 shallowRef
+   * 用 shallowRef 存值
    *
    * @default false
    */
   shallow?: boolean
   /**
-   * Wait for the component to be mounted before reading the storage.
+   * 等组件挂载后再读取本地缓存
    *
    * @default false
    */
   initOnMounted?: boolean
-  /** 异步 storage */
+  /** 异步 storage。 */
   storage?: UniStorageLike
 }
 
@@ -230,7 +226,7 @@ export function useStorage<T extends DataType>(
   store.set(key, data)
 
   if (hasStore) {
-    // 不重复读数据
+    // 已有数据。不重复读取。
     return data
   }
 
@@ -241,11 +237,11 @@ export function useStorage<T extends DataType>(
     data.read()
   }
 
-  data.watch = watchWithFilter(data, () => {
+  watchWithFilter(data, () => {
     if (data.isUpdating) {
       return
     }
-    // 值刚由 storage 同步进来，不用再写回去
+    // 值刚从 storage 同步进来。不写回去。
     if (data.hasSyncedValue) {
       const same = Object.is(data.value, data.syncedValue)
       data.hasSyncedValue = false
@@ -260,7 +256,7 @@ export function useStorage<T extends DataType>(
     installStorageInterceptors()
   }
 
-  // 卸载时把还在防抖里的修改落盘，别丢掉最后一次改动
+  // 卸载时把防抖中的修改写入 storage，避免丢失最后一次改动
   tryOnScopeDispose(() => {
     if (data.timer) {
       writeStorageImmediately(data.value)
@@ -276,7 +272,7 @@ export function useStorage<T extends DataType>(
 
   function writeStorage(val: T): void {
     clearTimer()
-    // 如果是同步操作，则直接写 storage
+    // 同步写入时直接写 storage
     if (flush === 'sync') {
       writeStorageImmediately(val)
       return
@@ -321,22 +317,22 @@ export function useStorage<T extends DataType>(
   function updateByRaw(raw: string | null | undefined): void {
     try {
       if (raw == null) {
-        // 没有对应的值，直接使用默认值
+        // 没有值时使用默认值
         data.value = data.default
         return
       }
 
-      // 解析 value
+      // 解析值
       const value: T = data.serializer.read(raw)
 
       let next: T = value
 
       if (mergeDefaults) {
-        // 如果是方法，调用
+        // 传入函数时直接调用
         if (typeof mergeDefaults === 'function') {
           next = mergeDefaults(value, data.default)
         }
-        // 如果是对象，浅合并
+        // 对象时浅合并
         else if (type === 'object' && !Array.isArray(value)) {
           next = {
             ...(data.default as any),
@@ -345,7 +341,7 @@ export function useStorage<T extends DataType>(
         }
       }
 
-      // 值来自 storage，watcher 不用再写回去
+      // 值来自 storage。watcher 不写回去。
       data.syncedValue = next
       data.hasSyncedValue = true
       data.value = next
@@ -356,7 +352,7 @@ export function useStorage<T extends DataType>(
   }
 
   function readStorage(): T {
-    // 读取本地缓存值
+    // 读取本地缓存值。
     storage.getStorage({
       key: data.key,
       success: ({ data: raw }) => {
@@ -374,9 +370,9 @@ export function useStorage<T extends DataType>(
 }
 
 /**
- * 全局只装一次 storage 拦截器，按 key 从 store 里查对应的 Data
+ * 全局只安装一次 storage 拦截器
  *
- * 以前是每个 key 装 6 个，key 一多每次 storage 调用都要遍历全部拦截器
+ * 拦截器按 key 从 store 里查对应的 Data。以前每个 key 装 6 个拦截器，key 多时每次 storage 调用都要遍历全部拦截器。
  */
 function installStorageInterceptors(): void {
   if (interceptorsInstalled) {
@@ -384,7 +380,7 @@ function installStorageInterceptors(): void {
   }
   interceptorsInstalled = true
 
-  // 用独立的作用域注册，避免跟着第一个调用 useStorage 的组件一起卸载
+  // 用独立作用域注册。避免跟着第一个调用 useStorage 的组件一起卸载。
   detachedScope.run(() => {
     useInterceptor('setStorage', {
       invoke: (args) => {
@@ -446,7 +442,7 @@ function installStorageInterceptors(): void {
       },
     })
 
-    // 清空全部缓存，没有 key 可以筛，逐个通知
+    // 清空全部缓存。没有 key 可以筛，逐个通知。
     const clearAll = (): void => {
       for (const data of store.values()) {
         if (!data.listen) {

@@ -1,42 +1,35 @@
 import type { TryOptions } from '../types'
 import { onLoad } from '@dcloudio/uni-app'
 import { getCurrentInstance } from 'vue'
-import { sleep } from '../utils'
+import { retryBind } from '../utils'
 
 type OnLoadParameters = Parameters<typeof onLoad>
 
 export type TryOnLoadOptions = TryOptions
 
 /**
- * 尝试获取组件生命周期，并调用 onLoad
+ * 尝试获取页面生命周期，并调用 onLoad
  *
- * 超过重试次数，根据 runFinally 直接执行或抛出异常
+ * 超过重试次数后，按 runFinally 直接执行或抛出异常。
  */
 export async function tryOnLoad(
   hook: OnLoadParameters[0],
   target?: OnLoadParameters[1],
   options: TryOnLoadOptions = {},
 ): Promise<void> {
-  const {
-    retry = 3,
-    interval = 500,
-    runFinally = true,
-  } = options
+  const { runFinally = true } = options
 
-  function tryBind(): boolean {
+  const bound = await retryBind(() => {
     const instance = (target || getCurrentInstance()) as OnLoadParameters[1] | undefined
-    if (instance) {
-      onLoad(hook, instance)
-      return true
+    if (!instance) {
+      return false
     }
+    onLoad(hook, instance)
+    return true
+  }, options)
 
-    return false
-  }
-  for (let circle = 1; circle <= retry; circle++) {
-    if (tryBind()) {
-      return
-    }
-    await sleep(interval)
+  if (bound) {
+    return
   }
 
   if (runFinally) {

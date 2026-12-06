@@ -1,6 +1,6 @@
 import { onBackPress } from '@dcloudio/uni-app'
 import { getCurrentInstance } from 'vue'
-import { sleep } from '../utils'
+import { retryBind } from '../utils'
 
 export interface TryOnBackPressOptions {
   /**
@@ -25,27 +25,16 @@ export async function tryOnBackPress(
   target?: OnBackPressParameters[1],
   options: TryOnBackPressOptions = {},
 ): Promise<void> {
-  const {
-    retry = 3,
-    interval = 500,
-  } = options
-
-  function tryBind(): boolean {
+  const bound = await retryBind(() => {
     const instance = (target || getCurrentInstance()) as OnBackPressParameters[1] | undefined
-    if (instance) {
-      onBackPress(hook, instance)
-      return true
+    if (!instance) {
+      return false
     }
+    onBackPress(hook, instance)
+    return true
+  }, options)
 
-    return false
+  if (!bound) {
+    throw new Error('Binding onBackPress failed, maximum number of attempts exceeded.')
   }
-
-  for (let circle = 1; circle <= retry; circle++) {
-    if (tryBind()) {
-      return
-    }
-    await sleep(interval)
-  }
-
-  throw new Error('Binding onBackPress failed, maximum number of attempts exceeded.')
 }

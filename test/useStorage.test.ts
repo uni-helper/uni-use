@@ -119,11 +119,11 @@ describe('useStorage', () => {
       return { ref }
     })
 
-    // setup 返回的 ref 会被组件代理解包，直接赋值
+    // setup 返回的 ref 会被组件代理解包。直接赋值。
     vm.ref = 'b'
-    // 等 watcher 跑一次，写入进入 100ms 防抖
+    // 等 watcher 执行一次。写入进入 100ms 防抖。
     await nextTick()
-    // 防抖还没到就卸载
+    // 防抖未结束时就卸载
     vm.unmount()
 
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ key, data: 'b' }))

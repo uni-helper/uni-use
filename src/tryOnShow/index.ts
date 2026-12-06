@@ -1,42 +1,35 @@
 import type { TryOptions } from '../types'
 import { onShow } from '@dcloudio/uni-app'
 import { getCurrentInstance } from 'vue'
-import { sleep } from '../utils'
+import { retryBind } from '../utils'
 
 type OnShowParameters = Parameters<typeof onShow>
 
 export type TryOnShowOptions = TryOptions
 
 /**
- * 尝试获取组件生命周期，并调用 onShow
+ * 尝试获取页面生命周期，并调用 onShow
  *
- * 超过重试次数，根据 runFinally 直接执行或抛出异常
+ * 超过重试次数后，按 runFinally 直接执行或抛出异常。
  */
 export async function tryOnShow(
   hook: OnShowParameters[0],
   target?: OnShowParameters[1],
   options: TryOnShowOptions = {},
 ): Promise<void> {
-  const {
-    retry = 3,
-    interval = 500,
-    runFinally = true,
-  } = options
+  const { runFinally = true } = options
 
-  function tryBind(): boolean {
+  const bound = await retryBind(() => {
     const instance = (target || getCurrentInstance()) as OnShowParameters[1] | undefined
-    if (instance) {
-      onShow(hook, instance)
-      return true
+    if (!instance) {
+      return false
     }
+    onShow(hook, instance)
+    return true
+  }, options)
 
-    return false
-  }
-  for (let circle = 1; circle <= retry; circle++) {
-    if (tryBind()) {
-      return
-    }
-    await sleep(interval)
+  if (bound) {
+    return
   }
 
   if (runFinally) {
