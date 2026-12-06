@@ -1,19 +1,19 @@
 # useClipboardData
 
-获取和设置剪切板数据。你需要将默认值作为第一个参数传入。
+获取和设置剪切板数据。第一个参数是初始值。
 
 ```typescript
 import { useClipboardData } from '@uni-helper/uni-use'
 
 const clipboardData = useClipboardData('')
 
-// 查看剪切板数据
-console.log('clipboardData', clipboardData.value)
-// 设置剪切板数据
-clipboardData.value = 'abc'
+console.log('clipboardData', clipboardData.value) // 读取剪切板
+clipboardData.value = 'abc' // 设置剪切板
 ```
 
-为了在操作数据后不显示消息提示框，你可以传递第二个参数。
+本函数在初始化时读取一次剪切板。之后的值随剪切板变化。
+
+## 配置
 
 ```typescript
 import { useClipboardData } from '@uni-helper/uni-use'
@@ -21,10 +21,13 @@ import { useClipboardData } from '@uni-helper/uni-use'
 const clipboardData = useClipboardData('', { showToast: false })
 ```
 
-默认使用 `console.error` 输出错误信息，你也可以自定义错误处理。
+| 选项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `showToast` | `true` | 操作后显示提示框 |
+| `listenToClipboardDataChanges` | `true` | 监听 `setClipboardData` 引起的剪切板变化 |
+| `onError` | `console.error` | 错误回调 |
 
-```typescript
-import { useClipboardData } from '@uni-helper/uni-use'
+## 注意
 
 const clipboardData = useClipboardData('', {
   onError: (error) => {

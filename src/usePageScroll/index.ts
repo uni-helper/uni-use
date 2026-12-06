@@ -3,23 +3,25 @@ import type { MaybeRef } from '../types'
 import { onPageScroll } from '@dcloudio/uni-app'
 import { computed, isRef, ref, watch } from 'vue'
 
-/** `usePageScroll` 的返回值 */
+/** usePageScroll 的返回值。 */
 export interface UsePageScrollReturn {
-  /** 页面滚动距离，可写，写入后调用 `uni.pageScrollTo` */
+  /** 页面滚动距离。可写。赋值后调用 uni.pageScrollTo。 */
   scrollTop: WritableComputedRef<number>
-  /** 滚动目标选择器 */
+  /** 目标选择器 */
   scrollToSelector: Ref<string>
 }
 
 export interface UsePageScrollOptions {
   /**
-   * 此选项不可缺！
-   * uniapp 必须在页面内检测到 onPageScroll 关键词才会注册事件。
-   * @see https://github.com/dcloudio/uni-app/issues/3099 让页面被正则捕获从而开启监听
+   * 占位参数。必须传入。
+   *
+   * uni-app 要在页面代码里找到 onPageScroll 关键词，才会注册滚动事件。
+   *
+   * @see https://github.com/dcloudio/uni-app/issues/3099
    */
   onPageScroll: any
   /**
-   * 滚动到指定选择器
+   * 滚动到指定选择器。传入新值时生效。
    *
    * @see https://uniapp.dcloud.net.cn/api/ui/scroll?id=pagescrollto
    */
@@ -66,7 +68,7 @@ export function usePageScroll(options: UsePageScrollOptions): UsePageScrollRetur
   watch(
     () => scrollToSelector.value,
     (newValue) => {
-      // 空选择器会让 uni.pageScrollTo 报错，跳过
+      // 空选择器会让 uni.pageScrollTo 报错。跳过。
       if (!newValue) {
         return
       }

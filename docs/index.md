@@ -18,13 +18,12 @@ hero:
 
 features:
   - icon: 🎛
-    title: 功能丰富
-    details: 封装了 uni-app 中常用的能力。
+    title: 功能覆盖
+    details: 封装 uni-app 的常用能力。
   - icon: 💚
-    title: 开箱即用
-    details: 开箱即用地支持 uni-app Vue3 的 Composition API。
+    title: 直接引入
+    details: 支持 uni-app Vue3 的 Composition API。
   - icon: 🦾
-    title: 类型安全
-    details: 所有函数都支持 TS 类型推导，无需手动标注类型。
+    title: 类型推导
+    details: 函数返回值由 TypeScript 推导。无需手动标注。
 ---
-

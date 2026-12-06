@@ -4,7 +4,7 @@ import { useStorage } from '../useStorage'
 
 export type UniStorageSyncLike = Pick<Uni, 'getStorageSync' | 'setStorageSync' | 'removeStorageSync'>
 
-// uni is not defined
+// uni 可能尚未定义
 let UniStorage: UniStorageLike
 function initUniStorageIfNotInited(): void {
   if (UniStorage) {
@@ -64,7 +64,7 @@ function parseUniStorageLike(storageSync: UniStorageSyncLike): UniStorageLike {
 export interface UseStorageSyncOptions<T>
   extends Omit<UseStorageOptions<T>, 'flush' | 'storage'>,
   ConfigurableFlushSync {
-  /** 同步 storage */
+  /** 同步 storage 实现 */
   storage?: UniStorageSyncLike
 }
 
@@ -95,7 +95,7 @@ export function useStorageSync<T = unknown>(
 ): RemovableRef<T>
 
 /**
- * 响应式的本地缓存 （同步）
+ * 响应式的本地缓存（同步）
  *
  * https://uniapp.dcloud.net.cn/api/storage/storage.html
  */
@@ -104,7 +104,7 @@ export function useStorageSync<T extends string | number | boolean | object | nu
   initialValue: MaybeComputedRef<T>,
   options: UseStorageSyncOptions<T> = {},
 ): RemovableRef<T> {
-  // fix uni is not defined
+  // 延迟读取 uni。模块加载时 uni 可能尚未定义。
   initUniStorageIfNotInited()
 
   const { flush = 'sync', storage, ...others } = options

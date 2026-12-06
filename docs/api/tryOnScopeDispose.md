@@ -1,13 +1,11 @@
 # tryOnScopeDispose
 
-Safe `onScopeDispose`. Call `onScopeDispose()` if it's inside an effect scope lifecycle, if not, do nothing
+安全调用 `onScopeDispose`。在 effect 作用域内调用时注册回调。不在作用域内时不做任何事。
 
-## Usage
-
-```js
+```typescript
 import { tryOnScopeDispose } from '@uni-helper/uni-use'
 
 tryOnScopeDispose(() => {
-
+  // ...
 })
 ```

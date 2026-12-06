@@ -1,23 +1,22 @@
 # useStorageSync
 
-`uni-app` 关于 `同步 storage 操作` 的封装。
+封装 uni-app 的同步 storage。
 
-UNIAPP官网文档: <https://uniapp.dcloud.net.cn/api/storage/storage.html>
-
-**注意：**
-
-- 这是同步操作，赋值后会立即写入storage，直到写入结束前会一直阻塞线程
-- 如果需要非阻塞，请使用[`useStorage`](./useStorage)
-- 如无须使用 uni 原生的 storage 操作，建议使用异步 [`useStorage`](./useStorage)
+官方文档：<https://uniapp.dcloud.net.cn/api/storage/storage.html>
 
 ```typescript
 import { useStorageSync } from '@uni-helper/uni-use'
 
 const token = useStorageSync('authorization', '')
 
-// 赋值
-token.value = 'authorization-token'
+token.value = 'authorization-token' // 写入
 
-// 读取
-console.log(token.value) // authorization-token
+console.log(token.value) // 读取
 ```
+
+## 注意
+
+- 赋值后立即写入。写入完成前会阻塞当前线程。
+- 需要非阻塞写入时，使用 [`useStorage`](./useStorage)。
+- 不需要和 uni 原生 storage 混用时，优先使用 [`useStorage`](./useStorage)。
+- `flush` 默认是 `'sync'`。

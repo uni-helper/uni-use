@@ -1,14 +1,13 @@
 # useInterceptor
 
-设置拦截器。 支持拦截 sync 函数，并且 `invoke` 返回 false 将终止拦截器继续执行
+给 uni-app 方法注册拦截器。支持同步方法。
+
+`invoke` 返回 `false` 时，跳过本拦截器的后续回调。
 
 ```typescript
 import { useInterceptor } from '@uni-helper/uni-use'
 
-const event = 'request'
-
-// 设置拦截器
-const stop = useInterceptor(event, {
+const stop = useInterceptor('request', {
   invoke: (args) => {
     args[0].url = `https://www.example.com/${args[0].url}`
   },
@@ -24,6 +23,5 @@ const stop = useInterceptor(event, {
   },
 })
 
-// 删除拦截器
-stop()
+stop() // 删除拦截器
 ```

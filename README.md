@@ -17,7 +17,7 @@
 
 `uni-app (vue3)` 组合式工具集。要求 `node >= 18`。
 
-不想看文档？直接问 AI 🤖 <a href="https://deepwiki.com/uni-helper/uni-use"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+也可以直接询问 AI <a href="https://deepwiki.com/uni-helper/uni-use"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>。
 
 ## 安装
 
@@ -25,7 +25,7 @@
 npm install @uni-helper/uni-use
 ```
 
-不依赖 `@vueuse/core`，装这一个包就行。
+本包不依赖 `@vueuse/core`。安装本包即可。
 
 <details>
   <summary>yarn v2 或以上</summary>
@@ -53,7 +53,6 @@ tryOnLoad(() => {
 
 ```typescript
 // vite.config.ts
-import { fileURLToPath } from 'node:url'
 import uni from '@dcloudio/vite-plugin-uni'
 import { uniuseAutoImports } from '@uni-helper/uni-use'
 import autoImport from 'unplugin-auto-import/vite'
@@ -74,67 +73,27 @@ export default defineConfig({
 
 ### TypeScript
 
-`@uni-helper/uni-use` 用 [TypeScript](https://www.typescriptlang.org/) 编写，自带类型提示。
+本包用 [TypeScript](https://www.typescriptlang.org/) 开发。包内自带类型声明。
 
 ### EventBus
 
-需要 `EventBus` 的话，用 [VueUse - useEventBus](https://vueuse.org/core/useeventbus/#useeventbus)、[mitt](https://github.com/developit/mitt) 或 [nanoevents](https://github.com/ai/nanoevents)，这个库不重复实现。
+需要 EventBus 时，请使用 [VueUse - useEventBus](https://vueuse.org/core/useeventbus/#useeventbus)、[mitt](https://github.com/developit/mitt) 或 [nanoevents](https://github.com/ai/nanoevents)。本库不提供此功能。
 
 ## 限制
 
-在小程序和移动应用环境下有如下无法避开的限制：
+- 小程序和移动应用缺少部分全局变量，例如 `window` 和 `navigator`。
+- 功能依赖 uni-app 的 API。uni-app 没有实现的能力无法使用。
+- 不支持顶层 `await`。
 
-- 缺失某些全局变量（如 `window`、`navigator` 等）
-- 必须使用 `uni-app` 提供的 API 实现功能（如拦截器、存储等），API 不支持的也就无法支持，比如拦截同步 API、监听其它地方引起的剪切板变化等
-- 无法使用顶层 `await`
+开发网页时，优先直接使用 `vue`。这样可以避免环境判断代码，也能使用完整的 `vueuse`。
 
-在开发网页时，建议直接使用 `vue`，避免过多的环境判断代码，同时也能享受更好的生态，如 `vueuse` 的完整支持。
+细节见[注意事项](https://uni-helper.github.io/uni-use/guide/notice)。
 
 ## 构建
 
-`@uni-helper/uni-use` 用 `tsdown` 构建，`uni` API 之外的部分会转译到 `ES2017`（即 `ES8`）。`uni` API 由 `uni-app` 官方提供的插件在项目构建时处理。
+本包用 `tsdown` 构建。`uni` API 之外的部分转译到 `ES2017`（`ES8`）。`uni` API 由 uni-app 官方插件处理。
 
-对于 `vite + vue3` 项目，请先设置 `build.target` 为 `ES6`。
-
-```typescript
-import uni from '@dcloudio/vite-plugin-uni'
-import { defineConfig } from 'vite'
-
-// https://vitejs.dev/config/
-export default defineConfig({
-  build: {
-    target: 'es6',
-    cssTarget: 'chrome61', // https://cn.vitejs.dev/config/build-options.html#build-csstarget
-  },
-  plugins: [
-    // ...,
-    uni(),
-    // ...,
-  ],
-})
-```
-
-然后在 `src/main.ts` 或 `src/main.js` 处自行添加 polyfill。以下是使用 [core-js](https://github.com/zloirock/core-js) 的示例（需要自行安装 `core-js`），你也可以使用 [es-shims](https://github.com/es-shims)。
-
-```typescript
-// 你可以根据需要自行添加额外的 polyfills
-// import 'core-js/actual/object/values'
-import { createSSRApp } from 'vue'
-import App from './App.vue'
-import 'core-js/actual/array/iterator'
-import 'core-js/actual/promise'
-import 'core-js/actual/object/assign'
-import 'core-js/actual/promise/finally'
-
-export function createApp() {
-  const app = createSSRApp(App)
-  return {
-    app,
-  }
-}
-```
-
-微信小程序的 JavaScript 支持度见 [wechat-miniprogram/miniprogram-compat](https://github.com/wechat-miniprogram/miniprogram-compat)。微信小程序要支持 `vue3`，需设置基础库最低版本为 2.11.2 或以上，2.11.2 对应 `chrome>=53,ios>=10`。
+Vite 项目需要 `build.target: 'es6'` 和相应 polyfill。步骤见[注意事项](https://uni-helper.github.io/uni-use/guide/notice#构建)。
 
 ## 资源
 
@@ -149,7 +108,7 @@ export function createApp() {
 
 ## 参与贡献
 
-欢迎参与贡献，请阅读[贡献指南](./CONTRIBUTING.md)。
+请阅读[贡献指南](./CONTRIBUTING.md)。
 
 ## 许可证
 

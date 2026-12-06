@@ -2,7 +2,7 @@ import type { Mock } from 'vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useDownloadFile } from '../src/useDownloadFile'
 
-/** h5 的 uni 桩没有 downloadFile，按需补上 */
+/** h5 的 uni 桩没有 downloadFile。按需补上。 */
 function stubDownloadFile(delay = 10) {
   const task = {
     abort: vi.fn(),

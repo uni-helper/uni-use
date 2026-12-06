@@ -11,28 +11,28 @@ export interface UseDownloadFileReturn<T> {
   /** uni.downloadFile 响应 */
   response: ShallowRef<UniApp.DownloadSuccessData | undefined>
 
-  /** uni.downloadFile 响应内的数据 */
+  /** uni.downloadFile 响应中的数据 */
   data: Ref<T | undefined>
 
   /** 下载是否完成 */
   isFinished: Ref<boolean>
 
-  /** 下载是否进行中 */
+  /** 下载是否执行中 */
   isLoading: Ref<boolean>
 
-  /** 下载是否中止 */
+  /** 下载是否已中止 */
   isAborted: Ref<boolean>
 
-  /** 下载间发生的错误 */
+  /** 下载中发生的错误 */
   error: ShallowRef<UniApp.GeneralCallbackResult | undefined>
 
   /** 中止当前下载 */
   abort: (message?: string | undefined) => void
 
-  /** abort 别名 */
+  /** abort 的别名 */
   cancel: (message?: string | undefined) => void
 
-  /** isAborted 别名 */
+  /** isAborted 的别名 */
   isCanceled: Ref<boolean>
 }
 export interface StrictUseDownloadFileReturn<T> extends UseDownloadFileReturn<T> {
@@ -54,11 +54,11 @@ export type OverallUseDownloadFileReturn<T>
     | EasyUseDownloadFileReturn<T>
 
 export interface UseDownloadFileOptions<T = any> {
-  /** 是否自动开始下载 */
+  /** 自动开始下载 */
   immediate?: boolean
 
   /**
-   * 是否使用 shallowRef
+   * 用 shallowRef 存值
    *
    * @default true
    */
@@ -70,10 +70,10 @@ export interface UseDownloadFileOptions<T = any> {
   /** 下载成功时的回调 */
   onSuccess?: (data: T) => void
 
-  /** 要使用的初始化数据 */
+  /** 初始数据 */
   initialData?: T
 
-  /** 是否在执行承诺之前将状态设置为初始状态 */
+  /** 执行前把状态重置为初始值 */
   resetOnExecute?: boolean
 
   /** 下载结束时的回调 */
@@ -131,7 +131,7 @@ export function useDownloadFile<T = any>(
     initialData,
     resetOnExecute,
     toData: (raw) => {
-      // SAFETY: 官方类型里没有 data，但部分平台会把响应体放在这里
+      // SAFETY: 官方类型没有 data。部分平台把响应体放在这里。
       const withData = raw as unknown as { data?: T }
       return withData?.data ?? { tempFilePath: raw?.tempFilePath } as T
     },
@@ -142,7 +142,7 @@ export function useDownloadFile<T = any>(
 
   const { data, response, error, isFinished, isLoading, isAborted, abort } = uniTask
 
-  // 在 result 建好之后赋值；execute 里引用它只是为了返回同一个 thenable
+  // result 建好后再赋值。execute 返回它，保证拿到同一个 thenable。
   let promise: Promise<OverallUseDownloadFileReturn<T>>
 
   const execute: OverallUseDownloadFileReturn<T>['execute'] = (

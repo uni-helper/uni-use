@@ -43,13 +43,13 @@ function setClipboardData(data: string, showToast = true): Promise<string> {
 
 export interface UseClipboardDataOptions extends ConfigurableEventFilter, ConfigurableFlush {
   /**
-   * 操作剪切板数据后是否显示 toast
+   * 操作剪切板后显示 toast
    *
    * @default true
    */
   showToast?: boolean
   /**
-   * 是否监听 setClipboardData 引起的剪切板变化
+   * 监听 setClipboardData 引起的剪切板变化
    *
    * @default true
    */
@@ -57,7 +57,7 @@ export interface UseClipboardDataOptions extends ConfigurableEventFilter, Config
   /**
    * 错误回调
    *
-   * 默认用 `console.error` 打印错误
+   * 默认用 `console.error` 打印。
    */
   onError?: (error: unknown) => void
 }
@@ -81,7 +81,7 @@ export function useClipboardData(
 
   const data = ref(initialValue) as Ref<string>
 
-  /** 最近一次从剪切板读到的值，写回时跳过它，避免一进页面就覆盖剪切板 */
+  /** 最近一次从剪切板读到的值。写回时跳过它，避免进页面就覆盖剪切板。 */
   let lastRead: string | undefined
 
   async function read(): Promise<void> {

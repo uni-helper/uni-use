@@ -3,7 +3,7 @@ import * as UniUse from './exports'
 
 export * from './exports'
 
-/** @deprecated 建议使用 `uniuseAutoImports` 函数 */
+/** @deprecated 请改用 `uniuseAutoImports` 函数 */
 export const UniUseAutoImports: Record<string, Array<string | [string, string]>> = {
   [name]: Object.keys(UniUse),
 }
@@ -15,7 +15,7 @@ export interface UniUseAutoImportsOptions {
   except?: UniUseFunction[]
 }
 
-/** 自定义配置 unplugin-auto-import */
+/** 配置 unplugin-auto-import */
 export function uniuseAutoImports(options: UniUseAutoImportsOptions = {}): Record<string, string[]> {
   let exports = Object.keys(UniUse)
 

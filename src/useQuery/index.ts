@@ -3,17 +3,17 @@ import { computed, ref } from 'vue'
 import { tryOnLoad } from '../tryOnLoad'
 import { unrefValue } from '../utils'
 
-/** `useQuery` 的返回值 */
+/** useQuery 的返回值。 */
 export interface UseQueryReturn {
-  /** 页面参数，键值对形式 */
+  /** 页面参数。键值对形式。 */
   query: Ref<Record<string, any>>
-  /** 指定 key 时的参数值 */
+  /** 指定 key 时的参数值。 */
   value: ComputedRef<any>
 }
 
 export interface UseQueryOptions {
   /**
-   * 是否自动解析 JSON 字符串
+   * 解析 JSON 字符串
    * @default true
    */
   parseJson?: boolean
@@ -21,15 +21,18 @@ export interface UseQueryOptions {
 
 /**
  * 尝试解析 JSON 字符串
+ *
+ * 解析成功时返回解析结果。失败时返回原始值。
+ *
  * @param value 要解析的值
- * @returns 解析后的值或原始值
+ * @returns 解析结果或原始值
  */
 export function tryParseJson(value: any): any {
   if (typeof value !== 'string') {
     return value
   }
 
-  // 去除首尾空白字符
+  // 去掉首尾空白
   const trimmed = value.trim()
 
   if (!trimmed) {
@@ -39,7 +42,7 @@ export function tryParseJson(value: any): any {
   const isJsonLike = (s: string): boolean =>
     (s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))
 
-  // 仅在看起来是对象/数组时才解析，避免把 '123'、'true' 等原始类型字符串强转
+  // 只在形如对象或数组时解析。避免把 '123'、'true' 等字符串转成其他类型。
   if (isJsonLike(trimmed)) {
     try {
       return JSON.parse(trimmed)
@@ -49,7 +52,7 @@ export function tryParseJson(value: any): any {
     }
   }
 
-  // 尝试 URL 解码（把 + 视为空格），再进行解析
+  // 先做 URL 解码，把 + 视为空格。然后再解析。
   try {
     const decoded = decodeURIComponent(trimmed.replace(/\+/g, '%20')).trim()
     if (isJsonLike(decoded)) {
@@ -60,15 +63,16 @@ export function tryParseJson(value: any): any {
     /* ignore */
   }
 
-  // 都不匹配则返回原始值
+  // 没有命中时返回原始值
   return value
 }
 
 /**
  * 处理查询参数，包括 JSON 解析
- * @param params 原始参数对象
- * @param options 选项
- * @returns 处理后的参数对象
+ *
+ * @param params 原始参数
+ * @param options 配置项
+ * @returns 处理后的参数
  */
 function processParams(params: Record<string, any>, options: UseQueryOptions): Record<string, any> {
   const { parseJson = true } = options
@@ -89,9 +93,11 @@ function processParams(params: Record<string, any>, options: UseQueryOptions): R
 /**
  * 获取页面参数
  *
- * @param key 可选的参数键名，如果提供则返回该键对应的值
- * @param options 选项配置
- * @returns 包含 query 对象和 value 的响应式数据
+ * 页面 onLoad 时写入参数。解析规则见 tryParseJson。
+ *
+ * @param key 参数键名。传入后 value 返回该键的值
+ * @param options 配置项
+ * @returns query 和 value
  */
 export function useQuery(key?: MaybeRefOrGetter<string>, options: UseQueryOptions = {}): UseQueryReturn {
   const query = ref<Record<string, any>>({})

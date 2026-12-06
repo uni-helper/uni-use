@@ -25,7 +25,7 @@ function setScreenBrightness(value: number): Promise<void> {
 
 export interface UseScreenBrightnessOptions extends ConfigurableEventFilter, ConfigurableFlush {
   /**
-   * 是否监听 setScreenBrightness 引起的屏幕亮度变化
+   * 监听 setScreenBrightness 引起的亮度变化
    *
    * @default true
    */
@@ -33,7 +33,7 @@ export interface UseScreenBrightnessOptions extends ConfigurableEventFilter, Con
   /**
    * 错误回调
    *
-   * 默认用 `console.error` 打印错误
+   * 默认用 `console.error` 打印。
    */
   onError?: (error: unknown) => void
 }
@@ -56,7 +56,7 @@ export function useScreenBrightness(
 
   const data = ref(initialValue) as Ref<number>
 
-  /** 最近一次从系统读到的亮度，写回时跳过它 */
+  /** 最近一次从系统读到的亮度。写回时跳过它。 */
   let lastRead: number | undefined
 
   async function read(): Promise<void> {

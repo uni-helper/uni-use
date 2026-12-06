@@ -9,7 +9,7 @@ import { toValueRef, useIntervalFn } from '../utils'
 
 export type SocketTask = UniApp.SocketTask
 
-/** 断线期间最多缓存多少条待发消息 */
+/** 待发消息的上限。断线期间生效。 */
 const MAX_BUFFERED_DATA = 100
 
 export type SocketStatus = 'OPEN' | 'CONNECTING' | 'CLOSED'
@@ -23,7 +23,7 @@ export interface UseSocketOptions {
   onMessage?: (task: SocketTask, result: UniApp.OnSocketMessageCallbackResult) => void
 
   /**
-   * 是否每过 x 毫秒发送一次心跳信号
+   * 每 x 毫秒发送一次心跳
    *
    * @default false
    */
@@ -31,21 +31,21 @@ export interface UseSocketOptions {
     | boolean
     | {
       /**
-       * 心跳信号信息
+       * 心跳消息
        *
        * @default 'ping'
        */
       message?: string | ArrayBuffer
 
       /**
-       * 毫秒级时间间隔
+       * 间隔，单位毫秒
        *
        * @default 1000
        */
       interval?: number
 
       /**
-       * 毫秒级心跳信号响应超时时间
+       * 心跳响应的超时时间，单位毫秒
        *
        * @default 1000
        */
@@ -53,7 +53,7 @@ export interface UseSocketOptions {
     }
 
   /**
-   * 是否允许自动重连
+   * 允许自动重连
    *
    * @default false
    */
@@ -63,45 +63,45 @@ export interface UseSocketOptions {
       /**
        * 最大重连次数
        *
-       * 你也可以传一个方法，返回 true 表示需要重连
+       * 也可以传入函数。返回 true 表示需要重连。
        *
        * @default -1
        */
       retries?: number | (() => boolean)
 
       /**
-       * 毫秒级重连延迟
+       * 重连延迟，单位毫秒
        *
        * @default 1000
        */
       delay?: number
 
-      /** 到达最大重连次数时触发 */
+      /** 达到最大重连次数时触发 */
       onFailed?: Fn
     }
 
   /**
-   * 是否自动打开连接
+   * 自动打开连接
    *
    * @default true
    */
   immediate?: boolean
 
   /**
-   * 是否自动关闭连接
+   * 自动关闭连接
    *
    * @default true
    */
   autoClose?: boolean
 
   /**
-   * 是否多实例
+   * 启用多实例
    *
    * @default false
    */
   multiple?: boolean
 
-  /** 头部 */
+  /** 请求头 */
   headers?: Record<string, any>
 
   /**
@@ -112,7 +112,7 @@ export interface UseSocketOptions {
   method?: 'OPTIONS' | 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'TRACE' | 'CONNECT'
 
   /**
-   * 一个或多个子协议字符串的列表
+   * 子协议列表
    *
    * @default [ ]
    */
@@ -120,19 +120,19 @@ export interface UseSocketOptions {
 }
 
 export interface UseSocketReturn<T> {
-  /** websocket 收到的最新数据的引用，可以观察到对传入信息的响应 */
+  /** websocket 收到的最新数据 */
   data: Ref<T | null>
 
-  /** 当前 websocket 状态，只能是 OPEN、CONNECTING 和 CLOSED 之一 */
+  /** 当前连接状态。取值为 OPEN、CONNECTING 或 CLOSED */
   status: Ref<SocketStatus>
 
-  /** 当前 websocket 是否处于 OPEN 状态 */
+  /** 当前连接是否处于 OPEN 状态 */
   isOpen: ComputedRef<boolean>
 
-  /** 当前 websocket 是否处于 CONNECTING 状态 */
+  /** 当前连接是否处于 CONNECTING 状态 */
   isConnecting: ComputedRef<boolean>
 
-  /** 当前 websocket 是否处于 CLOSED 状态 */
+  /** 当前连接是否处于 CLOSED 状态 */
   isClosed: ComputedRef<boolean>
 
   /** 关闭 websocket 连接 */
@@ -141,7 +141,7 @@ export interface UseSocketReturn<T> {
   /**
    * 打开 websocket 连接
    *
-   * 如果存在已打开的 websocket 连接，会先关闭它再打开一个新的连接
+   * 已有连接时，先关闭它，再打开新连接。
    */
   open: Fn
 
@@ -149,11 +149,11 @@ export interface UseSocketReturn<T> {
    * 发送数据
    *
    * @param data
-   * @param useBuffer 当 websocket 连接尚未打开时，是否把数据存储在 buffer 中并在连接打开时发送它们。默认为 true。
+   * @param useBuffer 连接未打开时，把数据存入缓冲区，等连接打开后发送。默认 true。
    */
   send: (data: string | ArrayBuffer, useBuffer?: boolean) => boolean
 
-  /** SocketTask 实例引用 */
+  /** SocketTask 实例 */
   task: Ref<SocketTask | undefined>
 }
 
@@ -193,7 +193,7 @@ export function useSocket<Data = any>(
   const isOpen = computed(() => status.value === 'OPEN')
   const isConnecting = computed(() => status.value === 'CONNECTING')
   const isClosed = computed(() => status.value === 'CLOSED')
-  // shallowRef：task 是平台句柄，不能被 Vue 包成响应式代理，否则身份判断永远不相等
+  // task 是平台句柄。不能用 ref 包成代理，否则身份判断永远不相等。
   const taskRef = shallowRef<SocketTask | undefined>()
   const urlRef = toValueRef(url)
 
@@ -241,7 +241,7 @@ export function useSocket<Data = any>(
     resetHeartbeat()
     heartbeatPause?.()
     taskRef.value.close({ code, reason })
-    // 立刻丢掉引用，旧 task 的 onClose 就不会再改状态或触发重连
+    // 立即丢掉引用。旧 task 的 onClose 不会再改状态或触发重连。
     taskRef.value = undefined
   }
 
@@ -249,7 +249,7 @@ export function useSocket<Data = any>(
     if (!taskRef.value || status.value !== 'OPEN') {
       if (useBuffer) {
         bufferedData.push(data)
-        // 断线期间只保留最近的消息，避免内存一直涨
+        // 断线期间只保留最近的消息。避免内存持续增长。
         if (bufferedData.length > MAX_BUFFERED_DATA) {
           bufferedData.shift()
         }
@@ -273,7 +273,7 @@ export function useSocket<Data = any>(
       method,
       protocols,
       complete: () => {
-        // just for correct types
+        // 只为满足类型
       },
     } as UniApp.ConnectSocketOption) as unknown as UniApp.SocketTask
     taskRef.value = task
@@ -284,7 +284,7 @@ export function useSocket<Data = any>(
         return
       }
       status.value = 'OPEN'
-      // 连上就清零，长连接里偶发断线不该把重试额度用光
+      // 连上后清零。长连接偶发断线时，不消耗重试次数。
       retried = 0
       onConnected?.(task, result)
       heartbeatResume?.()
@@ -300,7 +300,7 @@ export function useSocket<Data = any>(
       heartbeatPause?.()
       onClosed?.(task, result)
 
-      // 已经换成别的连接了就不重连，避免同时开两条
+      // 已换成别的连接时不重连。避免同时打开两条连接。
       if (explicitlyClosed || !autoReconnect || (taskRef.value != null && taskRef.value !== task)) {
         return
       }
@@ -349,7 +349,7 @@ export function useSocket<Data = any>(
           return
         }
         pongTimeoutWait = setTimeout(() => {
-          // 明确关闭连接以避免重试
+          // 明确关闭连接，避免重试。
           close({})
         }, pongTimeout)
       },

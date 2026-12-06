@@ -2,7 +2,7 @@ import type { Mock } from 'vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useUploadFile } from '../src/useUploadFile'
 
-/** h5 的 uni 桩没有 uploadFile，按需补上 */
+/** h5 的 uni 桩没有 uploadFile。按需补上。 */
 function stubUploadFile(delay = 10) {
   const task = {
     abort: vi.fn(),

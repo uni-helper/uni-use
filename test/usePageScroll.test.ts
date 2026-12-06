@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { usePageScroll } from '../src/usePageScroll'
 
-/** h5 的 uni 对象里没有 pageScrollTo，按需补一个可断言的实现 */
+/** h5 的 uni 对象没有 pageScrollTo。按需补一个可断言的实现。 */
 function stubPageScrollTo() {
   const pageScrollTo = vi.fn()
   ;(uni as unknown as { pageScrollTo: Mock }).pageScrollTo = pageScrollTo

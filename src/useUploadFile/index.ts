@@ -11,39 +11,39 @@ export interface UseUploadFileReturn<T> {
   /** uni.uploadFile 响应 */
   response: ShallowRef<UniApp.UploadFileSuccessCallbackResult | undefined>
 
-  /** uni.uploadFile 响应内的数据 */
+  /** uni.uploadFile 响应中的数据 */
   data: Ref<T | undefined>
 
   /** 上传是否完成 */
   isFinished: Ref<boolean>
 
-  /** 上传是否进行中 */
+  /** 上传是否执行中 */
   isLoading: Ref<boolean>
 
-  /** 上传是否中止 */
+  /** 上传是否已中止 */
   isAborted: Ref<boolean>
 
-  /** 上传间发生的错误 */
+  /** 上传中发生的错误 */
   error: ShallowRef<UniApp.GeneralCallbackResult | undefined>
 
   /** 中止当前上传 */
   abort: (message?: string | undefined) => void
 
-  /** abort 别名 */
+  /** abort 的别名 */
   cancel: (message?: string | undefined) => void
 
-  /** isAborted 别名 */
+  /** isAborted 的别名 */
   isCanceled: Ref<boolean>
 }
 export interface StrictUseUploadFileReturn<T> extends UseUploadFileReturn<T> {
-  /** 手动开始下载 */
+  /** 手动开始上传 */
   execute: (
     url?: string | UniApp.UploadFileOption,
     config?: UniApp.UploadFileOption,
   ) => PromiseLike<StrictUseUploadFileReturn<T>>
 }
 export interface EasyUseUploadFileReturn<T> extends UseUploadFileReturn<T> {
-  /** 手动开始下载 */
+  /** 手动开始上传 */
   execute: (
     url: string,
     config?: UniApp.UploadFileOption,
@@ -54,11 +54,11 @@ export type OverallUseUploadFileReturn<T>
     | EasyUseUploadFileReturn<T>
 
 export interface UseUploadFileOptions<T = any> {
-  /** 是否自动开始上传 */
+  /** 自动开始上传 */
   immediate?: boolean
 
   /**
-   * 是否使用 shallowRef
+   * 用 shallowRef 存值
    *
    * @default true
    */
@@ -70,10 +70,10 @@ export interface UseUploadFileOptions<T = any> {
   /** 上传成功时的回调 */
   onSuccess?: (data: T) => void
 
-  /** 要使用的初始化数据 */
+  /** 初始数据 */
   initialData?: T
 
-  /** 是否在执行承诺之前将状态设置为初始状态 */
+  /** 执行前把状态重置为初始值 */
   resetOnExecute?: boolean
 
   /** 上传结束时的回调 */
@@ -138,7 +138,7 @@ export function useUploadFile<T = any>(
 
   const { data, response, error, isFinished, isLoading, isAborted, abort } = uniTask
 
-  // 在 result 建好之后赋值；execute 里引用它只是为了返回同一个 thenable
+  // result 建好后再赋值。execute 返回它，保证拿到同一个 thenable。
   let promise: Promise<OverallUseUploadFileReturn<T>>
 
   const execute: OverallUseUploadFileReturn<T>['execute'] = (

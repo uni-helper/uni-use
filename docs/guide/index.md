@@ -8,7 +8,7 @@
 npm install @uni-helper/uni-use
 ```
 
-不依赖 `@vueuse/core`，装这一个包就行。
+本包不依赖 `@vueuse/core`。安装本包即可。
 
 ::: details yarn v2 或以上
 请参考 [文档](https://yarnpkg.com/configuration/yarnrc/#nodeLinker) 设置 `nodeLinker` 为 `node_modules`。
@@ -55,15 +55,15 @@ export default defineConfig({
 
 ### TypeScript
 
-`@uni-helper/uni-use` 本身使用 [TypeScript](https://www.typescriptlang.org/) 开发，自带类型提示。
+本包用 [TypeScript](https://www.typescriptlang.org/) 开发。包内自带类型声明。
 
 ## 贡献
 
-欢迎 PR 贡献，细节见[贡献指南](https://github.com/uni-helper/uni-use/blob/main/CONTRIBUTING.md)。改动较大时先开 issue 对一下方案。
+欢迎提交 PR。细节见[贡献指南](https://github.com/uni-helper/uni-use/blob/main/CONTRIBUTING.md)。改动较大时，请先开 issue 讨论方案。
 
 ## 感谢
 
-感谢以下项目提供的灵感及帮助。
+以下项目提供了参考和帮助：
 
 - [vueuse](https://vueuse.org/) [#1073](https://github.com/vueuse/vueuse/pull/1073)
 - [taro-hooks](https://taro-hooks-innocces.vercel.app/)

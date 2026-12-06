@@ -1,6 +1,6 @@
 # usePageScroll
 
-控制与监听页面滚动。
+监听页面滚动，并控制滚动位置。
 
 ```typescript
 import { usePageScroll } from '@uni-helper/uni-use'
