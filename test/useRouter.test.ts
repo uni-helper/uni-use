@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '../src/useRouter'
 import { useSetup } from './index'
 
-/** h5 的 uni 桩没有路由方法，按需补上并记录调用 */
+/** 测试里按需注入全局 getCurrentPages */
+const globalWithPages = globalThis as unknown as { getCurrentPages?: () => unknown[] }
+
+/** h5 的 uni 桩没有路由方法。按需补上并记录调用。 */
 function stubRouter() {
   const switchTab = vi.fn((options: any) => {
     options.success?.({ errMsg: 'switchTab:ok' })
@@ -23,11 +26,11 @@ function stubRouter() {
 
 describe('useRouter', () => {
   beforeEach(() => {
-    ;(globalThis as unknown as { getCurrentPages: () => unknown[] }).getCurrentPages = () => []
+    globalWithPages.getCurrentPages = () => []
   })
 
   afterEach(() => {
-    delete (globalThis as unknown as { getCurrentPages?: () => unknown[] }).getCurrentPages
+    delete globalWithPages.getCurrentPages
     for (const name of ['switchTab', 'navigateTo', 'addInterceptor']) {
       delete (uni as unknown as Record<string, Mock | undefined>)[name]
     }
@@ -63,6 +66,17 @@ describe('useRouter', () => {
 
     expect(switchTab).toHaveBeenCalledOnce()
     expect(navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('uni-app-x 的页面路由去掉前导斜杠', () => {
+    stubRouter()
+    globalWithPages.getCurrentPages = () => [
+      { route: '/pages/detail/index' },
+    ]
+
+    const router = useSetup(() => useRouter())
+
+    expect(router.currentUrl).toBe('pages/detail/index')
   })
 
   it('普通页面仍然走 navigateTo', () => {

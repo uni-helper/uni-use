@@ -6,29 +6,27 @@ export interface UseGlobalDataOptions<T extends object | undefined>
   extends ConfigurableEventFilter,
   ConfigurableFlush {
   /**
-   * 当 globalData 还没有已有值时，是否写入 globalData
+   * globalData 没有值时写入默认值
    *
    * @default true
    */
   writeDefaults?: boolean
   /**
-   * 是否合并默认值和已有值
+   * 合并默认值和已有值
    *
-   * 当设置为 true 时，浅合并对象
-   *
-   * 你也可以传一个方法来自定义合并
+   * 值为 true 时浅合并对象。也可以传入函数，自定义合并。
    *
    * @default false
    */
   mergeDefaults?: boolean | ((nextValue: T, prevValue: T) => T)
   /**
-   * 是否使用 shallowRef
+   * 用 shallowRef 存值
    *
    * @default false
    */
   shallow?: boolean
   /**
-   * 是否监听深层变化
+   * 监听深层变化
    *
    * @default true
    */
@@ -54,24 +52,24 @@ export function useGlobalData<T extends object | undefined>(
     eventFilter,
   } = options
 
-  const app = ref(getApp())
+  const app = getApp()
 
   const rawInit: T = unrefValue(initialValue)
 
   const data = (shallow ? shallowRef : ref)(initialValue) as RemovableRef<T>
 
-  watchWithFilter(data, () => (app.value.globalData = data.value ?? undefined), {
+  watchWithFilter(data, () => (app.globalData = data.value ?? undefined), {
     flush,
     deep,
     eventFilter,
   })
 
   function read(): any {
-    // 读取已有值
-    const rawValue = app.value.globalData
+    // 读取已有值。
+    const rawValue = app.globalData
     if (rawValue == null) {
       if (writeDefaults && rawInit !== null) {
-        app.value.globalData = rawInit
+        app.globalData = rawInit
       }
       return rawInit
     }

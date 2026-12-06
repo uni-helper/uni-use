@@ -43,6 +43,10 @@ export default async (): Promise<UserConfig> => {
                 link: '/guide/notice',
               },
               {
+                text: 'uni-app-x 支持',
+                link: '/guide/uni-app-x',
+              },
+              {
                 text: '日志',
                 link: 'https://github.com/uni-helper/uni-use/blob/main/CHANGELOG.md',
               },
