@@ -18,7 +18,8 @@ console.log(token.value) // 读取
 
 - 赋值后 ref 立即更新。写入 storage 默认有 100ms 防抖。
 - `flush: 'sync'` 时立即写入。
-- 同一个 key 在全应用共用一份数据。
+- 同一个 key 在全应用共用一份数据。第一次调用的配置决定数据行为。
+- 所有使用该 key 的组件卸载后，数据从共享表中释放。
 - 和 `getStorageSync` 混用时，`getStorageSync` 可能读不到刚写入的值。
 - 需要同步写入时，使用 [`useStorageSync`](./useStorageSync)。
 

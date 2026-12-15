@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import type { ConfigurableEventFilter, ConfigurableFlush, MaybeComputedRef } from '../types'
-import { ref } from 'vue'
+import { createVersionedRef } from '../createVersionedRef'
 import { useInterceptor } from '../useInterceptor'
 import { watchWithFilter } from '../utils'
 
@@ -79,20 +79,20 @@ export function useClipboardData(
     eventFilter,
   } = options
 
-  const data = ref(initialValue) as Ref<string>
+  const { data, applyRead } = createVersionedRef<string>(initialValue)
 
   /** 最近一次从剪切板读到的值。写回时跳过它，避免进页面就覆盖剪切板。 */
   let lastRead: string | undefined
 
   async function read(): Promise<void> {
-    try {
-      const value = await getClipboardData(showToast)
-      lastRead = value
-      data.value = value
-    }
-    catch (error) {
-      onError(error)
-    }
+    await applyRead(
+      () => getClipboardData(showToast),
+      (value) => {
+        lastRead = value
+        data.value = value
+      },
+      onError,
+    )
   }
 
   read()

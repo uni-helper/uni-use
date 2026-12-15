@@ -20,3 +20,4 @@ console.log(token.value) // 读取
 - 需要非阻塞写入时，使用 [`useStorage`](./useStorage)。
 - 不需要和 uni 原生 storage 混用时，优先使用 [`useStorage`](./useStorage)。
 - `flush` 默认是 `'sync'`。
+- 自定义 `storage` 没有 `getStorageInfoSync` 时，空字符串按缺失处理。

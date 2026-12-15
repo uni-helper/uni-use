@@ -1,111 +1,16 @@
 import type { Ref } from 'vue'
 import type { ConfigurableEventFilter, ConfigurableFlush, MaybeComputedRef, RemovableRef } from '../types'
-import { effectScope, ref, shallowRef } from 'vue'
-import { tryOnScopeDispose } from '../tryOnScopeDispose'
-import { useInterceptor } from '../useInterceptor'
+import type { StorageEntry } from './entry'
+import type { DataType, Serializer } from './serializer'
+import { ref, shallowRef, watch } from 'vue'
 import { tryOnMounted, unrefValue, watchWithFilter } from '../utils'
+import { detachedScope, installStorageInterceptors, store, trackEntryUsage } from './entry'
+import { getDefaultSerializer, guessSerializerType } from './serializer'
+
+export type { DataType, Serializer } from './serializer'
+export { guessSerializerType }
 
 export type UniStorageLike = Pick<Uni, 'getStorage' | 'setStorage' | 'removeStorage'>
-
-export interface Serializer<T> {
-  read: (raw: string) => T
-  write: (value: T) => string
-}
-
-export type DataType = string | number | boolean | object | null
-
-export function guessSerializerType<T extends DataType>(
-  raw: T,
-): 'any' | 'boolean' | 'date' | 'map' | 'number' | 'object' | 'set' | 'string' {
-  return raw == null
-    ? 'any'
-    : raw instanceof Set
-      ? 'set'
-      : raw instanceof Map
-        ? 'map'
-        : raw instanceof Date
-          ? 'date'
-          : typeof raw === 'boolean'
-            ? 'boolean'
-            : typeof raw === 'string'
-              ? 'string'
-              : typeof raw === 'object'
-                ? 'object'
-                : Number.isNaN(raw)
-                  ? 'any'
-                  : 'number'
-}
-
-const StorageSerializers: Record<
-  'boolean' | 'object' | 'number' | 'any' | 'string' | 'map' | 'set' | 'date',
-  Serializer<any>
-> = {
-  boolean: {
-    read: (v: any) => v === 'true',
-    write: String,
-  },
-  object: {
-    read: (v: any) => JSON.parse(v),
-    write: (v: any) => JSON.stringify(v),
-  },
-  number: {
-    read: (v: any) => Number.parseFloat(v),
-    write: String,
-  },
-  any: {
-    read: (v: any) => v,
-    write: String,
-  },
-  string: {
-    read: (v: any) => v,
-    write: String,
-  },
-  map: {
-    read: (v: any) => new Map(JSON.parse(v)),
-    write: (v: any) => JSON.stringify([
-      ...(v as Map<any, any>).entries(),
-    ]),
-  },
-  set: {
-    read: (v: any) => new Set(JSON.parse(v)),
-    write: (v: any) => JSON.stringify([...(v as Set<any>)]),
-  },
-  date: {
-    read: (v: any) => new Date(v),
-    write: (v: any) => v.toISOString(),
-  },
-}
-
-interface Data<T> extends Ref<T> {
-  key: string
-  type: 'boolean' | 'object' | 'number' | 'any' | 'string' | 'map' | 'set' | 'date'
-  isUpdating: boolean
-  serializer: Serializer<T>
-  default: T
-  /** 写入 storage 的定时器 */
-  timer: NodeJS.Timeout | undefined
-  /** 监听外部引起的 storage 变化 */
-  listen: boolean
-  /** 刚从 storage 同步进来的值。watcher 见到它就跳过回写。 */
-  syncedValue: T | undefined
-  hasSyncedValue: boolean
-  read: () => T
-  write: (val: T) => void
-  /** 按 storage 的值刷新变量。 */
-  refresh: () => Data<T>
-  /** 把变量的值写入 storage。 */
-  sync: () => void
-  /** 清除写入定时器。 */
-  clearTimer: () => void
-  /** 用原始值更新 data。 */
-  updateByRaw: (raw: string | null | undefined) => void
-}
-
-const store = new Map<string, Data<any>>()
-
-let interceptorsInstalled = false
-/** 拦截器必须活到进程结束。把它挂在独立作用域上，该作用域不会被 stop。 */
-const detachedScope = effectScope(true)
 
 export interface UseStorageOptions<T> extends ConfigurableEventFilter, ConfigurableFlush {
   /**
@@ -193,75 +98,92 @@ export function useStorage<T extends DataType>(
     storage = uni as UniStorageLike,
   } = options
 
+  const existing = store.get(key) as StorageEntry<T> | undefined
+  if (existing) {
+    if (listenToStorageChanges) {
+      existing.listen = true
+      installStorageInterceptors()
+    }
+    trackEntryUsage(existing)
+    return existing
+  }
+
   const rawInit = unrefValue(initialValue) as T
-
   const type = guessSerializerType<T>(rawInit)
+  const data = (shallow ? shallowRef : ref)(rawInit) as Ref<T> as StorageEntry<T>
+  const serializer = options.serializer ?? getDefaultSerializer<T>(type)
 
-  const hasStore = store.has(key)
-
-  const data = hasStore
-    ? store.get(key)!
-    : (shallow ? shallowRef : ref)(rawInit) as Ref<T> as Data<T>
-
-  const serializer = options.serializer ?? StorageSerializers[type]
-
-  data.key = key
   data.type = type
   data.serializer = serializer
   data.isUpdating = false
   data.default = rawInit
-  data.read = readStorage
-  data.write = writeStorageImmediately
-  data.refresh = () => {
-    data.read()
-    return data
-  }
-  data.sync = () => data.write(data.value)
-  data.clearTimer = clearTimer
-  data.updateByRaw = updateByRaw
   data.listen = listenToStorageChanges
-  data.syncedValue = undefined
+  data.syncedSnapshot = undefined
   data.hasSyncedValue = false
+  data.version = 0
+  data.users = 0
+  data.persistent = false
+  data.updateByRaw = updateByRaw
+  data.clear = clear
 
-  store.set(key, data)
+  store.set(key, data as unknown as StorageEntry<unknown>)
 
-  if (hasStore) {
-    // 已有数据。不重复读取。
-    return data
-  }
-
-  if (initOnMounted) {
-    tryOnMounted(data.read)
-  }
-  else {
-    data.read()
-  }
-
-  watchWithFilter(data, () => {
+  const stopWatch = detachedScope.run(() => watchWithFilter(data, () => {
     if (data.isUpdating) {
       return
     }
-    // 值刚从 storage 同步进来。不写回去。
+    // 刚同步进来的值不写回去。深层修改会改变快照，所以仍会写入。
     if (data.hasSyncedValue) {
-      const same = Object.is(data.value, data.syncedValue)
+      let same = false
+      if (data.value == null) {
+        same = data.syncedSnapshot === undefined
+      }
+      else {
+        try {
+          same = data.serializer.write(data.value) === data.syncedSnapshot
+        }
+        catch {
+          same = false
+        }
+      }
       data.hasSyncedValue = false
       if (same) {
         return
       }
     }
     writeStorage(data.value)
-  }, { flush, deep, eventFilter })
+  }, { flush, deep, eventFilter }))
+
+  // 同步监听用户赋值。初始化读取较晚返回时，用它判断结果是否过期。
+  const stopVersionWatch = detachedScope.run(() => watch(data, () => {
+    if (!data.isUpdating) {
+      data.version += 1
+    }
+  }, { flush: 'sync', deep }))
+
+  data.dispose = () => {
+    stopVersionWatch?.()
+    stopWatch?.()
+    if (data.timer) {
+      writeStorageImmediately(data.value)
+    }
+    store.delete(key)
+  }
+
+  if (initOnMounted) {
+    tryOnMounted(readStorage)
+  }
+  else {
+    readStorage()
+  }
 
   if (listenToStorageChanges) {
     installStorageInterceptors()
   }
 
-  // 卸载时把防抖中的修改写入 storage，避免丢失最后一次改动
-  tryOnScopeDispose(() => {
-    if (data.timer) {
-      writeStorageImmediately(data.value)
-    }
-  })
+  trackEntryUsage(data)
+
+  return data
 
   function clearTimer(): void {
     if (data.timer) {
@@ -314,11 +236,36 @@ export function useStorage<T extends DataType>(
     }
   }
 
+  function setSyncedValue(value: T): void {
+    const snapshot = value == null
+      ? undefined
+      : data.serializer.write(value)
+    const previousUpdating = data.isUpdating
+    data.isUpdating = true
+    try {
+      data.value = value
+      data.syncedSnapshot = snapshot
+      data.hasSyncedValue = true
+      data.version += 1
+    }
+    finally {
+      data.isUpdating = previousUpdating
+    }
+  }
+
+  function clear(): void {
+    setSyncedValue(undefined as unknown as T)
+  }
+
   function updateByRaw(raw: string | null | undefined): void {
+    const previousUpdating = data.isUpdating
+    data.isUpdating = true
     try {
       if (raw == null) {
         // 没有值时使用默认值
+        data.hasSyncedValue = false
         data.value = data.default
+        data.version += 1
         return
       }
 
@@ -334,127 +281,42 @@ export function useStorage<T extends DataType>(
         }
         // 对象时浅合并
         else if (type === 'object' && !Array.isArray(value)) {
+          const defaults = data.default as Record<string, unknown>
+          const current = value as Record<string, unknown>
           next = {
-            ...(data.default as any),
-            ...(value as any),
-          }
+            ...defaults,
+            ...current,
+          } as T
         }
       }
 
-      // 值来自 storage。watcher 不写回去。
-      data.syncedValue = next
-      data.hasSyncedValue = true
-      data.value = next
+      setSyncedValue(next)
     }
-    catch (err: any) {
+    catch (err) {
       onError(err)
+    }
+    finally {
+      data.isUpdating = previousUpdating
     }
   }
 
   function readStorage(): T {
+    const readVersion = data.version
     // 读取本地缓存值。
     storage.getStorage({
-      key: data.key,
+      key,
       success: ({ data: raw }) => {
-        updateByRaw(raw)
+        if (data.version === readVersion) {
+          updateByRaw(raw)
+        }
       },
       fail: () => {
-        updateByRaw(undefined)
+        if (data.version === readVersion) {
+          updateByRaw(undefined)
+        }
       },
     })
 
     return data.value
   }
-
-  return data
-}
-
-/**
- * 全局只安装一次 storage 拦截器
- *
- * 拦截器按 key 从 store 里查对应的 Data。以前每个 key 装 6 个拦截器，key 多时每次 storage 调用都要遍历全部拦截器。
- */
-function installStorageInterceptors(): void {
-  if (interceptorsInstalled) {
-    return
-  }
-  interceptorsInstalled = true
-
-  // 用独立作用域注册。避免跟着第一个调用 useStorage 的组件一起卸载。
-  detachedScope.run(() => {
-    useInterceptor('setStorage', {
-      invoke: (args) => {
-        const data = store.get(args[0].key)
-        if (!data?.listen || data.isUpdating) {
-          return
-        }
-        data.isUpdating = true
-
-        const raw = (typeof args[0].data !== 'string' && args[0].data != null)
-          ? JSON.stringify(args[0].data)
-          : args[0].data
-
-        data.updateByRaw(raw)
-
-        data.isUpdating = false
-      },
-    })
-
-    useInterceptor('setStorageSync', {
-      invoke: (args) => {
-        const data = store.get(args[0])
-        if (!data?.listen || data.isUpdating) {
-          return
-        }
-        data.isUpdating = true
-
-        const raw = (typeof args[1] !== 'string' && args[1] != null)
-          ? JSON.stringify(args[1])
-          : args[1]
-
-        data.updateByRaw(raw)
-
-        data.isUpdating = false
-      },
-    })
-
-    useInterceptor('removeStorage', {
-      invoke: (args) => {
-        const data = store.get(args[0].key)
-        if (!data?.listen || data.isUpdating) {
-          return
-        }
-        data.isUpdating = true
-        data.value = undefined as unknown as never
-        data.isUpdating = false
-      },
-    })
-
-    useInterceptor('removeStorageSync', {
-      invoke: (args) => {
-        const data = store.get(args[0])
-        if (!data?.listen || data.isUpdating) {
-          return
-        }
-        data.isUpdating = true
-        data.value = undefined as unknown as never
-        data.isUpdating = false
-      },
-    })
-
-    // 清空全部缓存。没有 key 可以筛，逐个通知。
-    const clearAll = (): void => {
-      for (const data of store.values()) {
-        if (!data.listen) {
-          continue
-        }
-        data.isUpdating = true
-        data.value = undefined as unknown as never
-        data.isUpdating = false
-      }
-    }
-
-    useInterceptor('clearStorage', { complete: clearAll })
-    useInterceptor('clearStorageSync', { complete: clearAll })
-  })
 }

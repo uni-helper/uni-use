@@ -2,20 +2,21 @@ import type { ConfigurableFlushSync, MaybeComputedRef, RemovableRef } from '../t
 import type { UniStorageLike, UseStorageOptions } from '../useStorage'
 import { useStorage } from '../useStorage'
 
-export type UniStorageSyncLike = Pick<Uni, 'getStorageSync' | 'setStorageSync' | 'removeStorageSync'>
+export type UniStorageSyncLike = Pick<Uni, 'getStorageSync' | 'setStorageSync' | 'removeStorageSync'> & {
+  /** 用于区分缺失 key 和空字符串值。 */
+  getStorageInfoSync?: Uni['getStorageInfoSync']
+}
 
-// uni 可能尚未定义
-let UniStorage: UniStorageLike
-function initUniStorageIfNotInited(): void {
-  if (UniStorage) {
-    return
+function hasStorageKey(storageSync: UniStorageSyncLike, key: string): boolean {
+  if (typeof storageSync.getStorageInfoSync !== 'function') {
+    return false
   }
-
-  UniStorage = parseUniStorageLike({
-    getStorageSync: uni.getStorageSync,
-    setStorageSync: uni.setStorageSync,
-    removeStorageSync: uni.removeStorageSync,
-  })
+  try {
+    return storageSync.getStorageInfoSync().keys.includes(key)
+  }
+  catch {
+    return false
+  }
 }
 
 function parseUniStorageLike(storageSync: UniStorageSyncLike): UniStorageLike {
@@ -23,7 +24,12 @@ function parseUniStorageLike(storageSync: UniStorageSyncLike): UniStorageLike {
     getStorage: ({ key, success, fail, complete }: UniNamespace.GetStorageOptions) => {
       try {
         const data = storageSync.getStorageSync(key)
-        success && success({ data })
+        if (data === '' && !hasStorageKey(storageSync, key)) {
+          fail && fail({ errMsg: 'getStorage:fail data not found' })
+        }
+        else {
+          success && success({ data })
+        }
       }
       catch (error) {
         fail && fail(error)
@@ -104,14 +110,17 @@ export function useStorageSync<T extends string | number | boolean | object | nu
   initialValue: MaybeComputedRef<T>,
   options: UseStorageSyncOptions<T> = {},
 ): RemovableRef<T> {
-  // 延迟读取 uni。模块加载时 uni 可能尚未定义。
-  initUniStorageIfNotInited()
-
   const { flush = 'sync', storage, ...others } = options
 
-  const storageAsync = storage
-    ? parseUniStorageLike(storage)
-    : UniStorage
+  // 每次调用都读取当前的 uni 方法。这样后安装的 useInterceptor 仍然生效。
+  const storageSync: UniStorageSyncLike = storage ?? {
+    getStorageSync: key => uni.getStorageSync(key),
+    setStorageSync: (key, data) => uni.setStorageSync(key, data),
+    removeStorageSync: key => uni.removeStorageSync(key),
+    getStorageInfoSync: () => uni.getStorageInfoSync(),
+  }
+
+  const storageAsync = parseUniStorageLike(storageSync)
 
   return useStorage(key, initialValue, { flush, storage: storageAsync, ...others })
 }

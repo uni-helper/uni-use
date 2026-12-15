@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useClipboardData } from '../src/useClipboardData'
+import { sleep } from '../src/utils'
 
 /** h5 的 uni 桩没有剪切板方法。按需补上。 */
 function stubClipboard(value: string) {
@@ -53,5 +54,39 @@ describe('useClipboardData', () => {
       data: 'new',
       showToast: false,
     }))
+  })
+
+  it('读取剪切板失败时调用 onError', async () => {
+    const error = { errMsg: 'getClipboardData:fail' }
+    Object.assign(uni, {
+      getClipboardData: vi.fn((options: { fail?: (res: { errMsg: string }) => void }) => {
+        options.fail?.(error)
+      }),
+      setClipboardData: vi.fn(),
+    })
+    const onError = vi.fn()
+
+    useClipboardData('', { listenToClipboardDataChanges: false, onError })
+    await tick()
+
+    expect(onError).toHaveBeenCalledWith(error)
+  })
+
+  it('初始化读取完成前写入的新值不会被覆盖', async () => {
+    const getClipboardData = vi.fn((options: { success?: (res: { data: string }) => void }) => {
+      setTimeout(() => options.success?.({ data: 'old' }), 10)
+    })
+    const setClipboardData = vi.fn((options: { data: string, success?: (res: { data: string }) => void }) => {
+      options.success?.({ data: options.data })
+    })
+    Object.assign(uni, { getClipboardData, setClipboardData })
+
+    const data = useClipboardData('', { listenToClipboardDataChanges: false })
+    data.value = 'new'
+    await sleep(30)
+    await nextTick()
+
+    expect(data.value).toBe('new')
+    expect(setClipboardData).toHaveBeenCalledWith(expect.objectContaining({ data: 'new' }))
   })
 })

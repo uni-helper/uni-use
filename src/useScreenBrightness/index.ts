@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import type { ConfigurableEventFilter, ConfigurableFlush, MaybeComputedRef } from '../types'
-import { ref } from 'vue'
+import { createVersionedRef } from '../createVersionedRef'
 import { useInterceptor } from '../useInterceptor'
 import { watchWithFilter } from '../utils'
 
@@ -54,20 +54,20 @@ export function useScreenBrightness(
     eventFilter,
   } = options
 
-  const data = ref(initialValue) as Ref<number>
+  const { data, applyRead } = createVersionedRef<number>(initialValue)
 
   /** 最近一次从系统读到的亮度。写回时跳过它。 */
   let lastRead: number | undefined
 
   async function read(): Promise<void> {
-    try {
-      const value = await getScreenBrightness()
-      lastRead = value
-      data.value = value
-    }
-    catch (error) {
-      onError(error)
-    }
+    await applyRead(
+      () => getScreenBrightness(),
+      (value) => {
+        lastRead = value
+        data.value = value
+      },
+      onError,
+    )
   }
 
   read()
