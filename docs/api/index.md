@@ -1,5 +1,6 @@
 # 函数列表
 
+- [createRequestService](./createRequestService)
 - [tryOnBackPress](./tryOnBackPress)
 - [tryOnHide](./tryOnHide)
 - [tryOnInit](./tryOnInit)

@@ -28,6 +28,7 @@
 
 | 函数 | 差异 |
 | --- | --- |
+| `useRequest` | service 模式的页面显示刷新和轮询可见性使用 `onShow/onHide`。App 事件存在时补充监听。`createRequestService` 通过 `uni.request` 发请求，用原始 RequestTask 中止 |
 | `usePreferredDark` | App 读 `getDeviceInfo().osTheme`，监听 `onOsThemeChange`。Web 和小程序读 `getAppBaseInfo().hostTheme`，监听 `onHostThemeChange`。uni-app 保持 `onThemeChange` |
 | `usePreferredLanguage` | App 读 `getDeviceInfo().osLanguage`。该字段没有变更事件。其他平台用 `getLocale` 和 `onLocaleChange` |
 | `useProvider` | 只有 App 实现 `uni.getProvider`。其他平台调用时抛出错误 |

@@ -1,9 +1,21 @@
 {
-  "pages": [ // pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+  "pages": [
     {
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "uni-app"
+      }
+    },
+    {
+      "path": "pages/request/index",
+      "style": {
+        "navigationBarTitleText": "useRequest 实验室"
+      }
+    },
+    {
+      "path": "pages/request/away",
+      "style": {
+        "navigationBarTitleText": "页面切换实验"
       }
     }
   ],

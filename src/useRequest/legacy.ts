@@ -1,0 +1,200 @@
+import type { Ref, ShallowRef } from 'vue'
+import { isRef, ref, shallowRef } from 'vue'
+import { createUniTask } from '../uni-task'
+import { isString, noop } from '../utils'
+
+/** 保留原有的 URL 调用方式。 */
+
+export interface UseRequestReturn<T> {
+  task: ShallowRef<UniApp.RequestTask | undefined>
+
+  /** uni.request 响应 */
+  response: ShallowRef<UniApp.RequestSuccessCallbackResult | undefined>
+
+  /** uni.request 响应中的数据 */
+  data: Ref<T | undefined>
+
+  /** 请求是否完成 */
+  isFinished: Ref<boolean>
+
+  /** 请求是否执行中 */
+  isLoading: Ref<boolean>
+
+  /** 请求是否已中止 */
+  isAborted: Ref<boolean>
+
+  /** 请求中发生的错误 */
+  error: ShallowRef<UniApp.GeneralCallbackResult | undefined>
+
+  /** 中止当前请求 */
+  abort: (message?: string | undefined) => void
+
+  /** abort 的别名 */
+  cancel: (message?: string | undefined) => void
+
+  /** isAborted 的别名 */
+  isCanceled: Ref<boolean>
+}
+export interface StrictUseRequestReturn<T> extends UseRequestReturn<T> {
+  /** 手动开始请求 */
+  execute: (
+    url?: string | UniApp.RequestOptions,
+    config?: UniApp.RequestOptions,
+  ) => Promise<StrictUseRequestReturn<T>>
+}
+export interface EasyUseRequestReturn<T> extends UseRequestReturn<T> {
+  /** 手动开始请求 */
+  execute: (url: string, config?: UniApp.RequestOptions) => Promise<EasyUseRequestReturn<T>>
+}
+export type OverallUseRequestReturn<T> = StrictUseRequestReturn<T> | EasyUseRequestReturn<T>
+
+export interface UseRequestOptions<T = any> {
+  /** 自动开始请求 */
+  immediate?: boolean
+
+  /**
+   * 用 shallowRef 存值
+   *
+   * @default true
+   */
+  shallow?: boolean
+
+  /** 请求错误时的回调 */
+  onError?: (e: UniApp.GeneralCallbackResult) => void
+
+  /** 请求成功时的回调 */
+  onSuccess?: (data: T) => void
+
+  /** 初始数据 */
+  initialData?: T
+
+  /** 执行前把状态重置为初始值 */
+  resetOnExecute?: boolean
+
+  /** 请求结束时的回调 */
+  onFinish?: (result?: UniApp.GeneralCallbackResult) => void
+}
+
+export function useUniRequest<T = any>(
+  url: string | Ref<string>,
+  config?: Partial<UniApp.RequestOptions>,
+  options?: UseRequestOptions,
+): StrictUseRequestReturn<T> & Promise<StrictUseRequestReturn<T>>
+export function useUniRequest<T = any>(
+  config?: UniApp.RequestOptions,
+  options?: UseRequestOptions,
+): EasyUseRequestReturn<T> & Promise<EasyUseRequestReturn<T>>
+
+/** uni.request 的封装 */
+export function useUniRequest<T = any>(
+  ...args: any[]
+): OverallUseRequestReturn<T> & Promise<OverallUseRequestReturn<T>> {
+  let urlRef = ref<string | undefined>()
+
+  const tmpArgs = [...args] // 复制参数
+  if (tmpArgs.length > 0) {
+    if (isString(tmpArgs[0])) {
+      urlRef.value = tmpArgs.shift() // 取出 tmpArgs[0] 作为 url
+    }
+    else if (isRef(tmpArgs[0]) && isString(tmpArgs[0].value)) {
+      urlRef = shallowRef(tmpArgs.shift())
+    }
+  }
+
+  const defaultConfig: Partial<UniApp.RequestOptions> = {
+    ...(tmpArgs[0] ?? {}),
+  }
+  const options: UseRequestOptions<T> = {
+    immediate: !!urlRef.value,
+    shallow: true,
+    ...(tmpArgs[1] ?? {}),
+  }
+
+  if (!urlRef.value) {
+    urlRef.value = defaultConfig.url
+  }
+
+  const {
+    initialData,
+    shallow,
+    onSuccess = noop,
+    onError = noop,
+    onFinish = noop,
+    immediate,
+    resetOnExecute = false,
+  } = options
+
+  const task = shallowRef<UniApp.RequestTask>()
+
+  const uniTask = createUniTask<UniApp.RequestSuccessCallbackResult, T>({
+    shallow,
+    initialData,
+    resetOnExecute,
+    toData: raw => raw.data as unknown as T,
+    onSuccess,
+    onError,
+    onFinish,
+  })
+
+  const { data, response, error, isFinished, isLoading, isAborted, abort } = uniTask
+
+  // result 建好后再赋值。execute 返回它，保证拿到同一个 thenable。
+  let promise: Promise<OverallUseRequestReturn<T>>
+
+  const execute = ((
+    executeUrl?: string | UniApp.RequestOptions,
+    config: Partial<UniApp.RequestOptions> = {},
+  ) => {
+    const _url = typeof executeUrl === 'string'
+      ? executeUrl
+      : urlRef.value ?? config.url
+
+    if (_url === undefined) {
+      uniTask.fail({
+        errMsg: 'Invalid URL provided for uni.request.',
+      })
+      return promise
+    }
+
+    const _config = {
+      ...defaultConfig,
+      ...(typeof executeUrl === 'object'
+        ? executeUrl
+        : config),
+      url: _url,
+    }
+
+    task.value = uniTask.start(_config, (merged, hooks) =>
+      uni.request({
+        ...merged,
+        ...hooks,
+      }))
+
+    return promise
+  }) as OverallUseRequestReturn<T>['execute']
+
+  const result = {
+    task,
+    response,
+    data,
+    error,
+    isFinished,
+    isLoading,
+    cancel: abort,
+    isAborted,
+    isCanceled: isAborted,
+    abort,
+    execute,
+  } as OverallUseRequestReturn<T>
+
+  promise = uniTask.createPromise(result)
+
+  if (immediate && !!urlRef.value) {
+    (execute as StrictUseRequestReturn<T>['execute'])()
+  }
+
+  return {
+    ...result,
+    ...promise,
+  } as OverallUseRequestReturn<T> & Promise<OverallUseRequestReturn<T>>
+}

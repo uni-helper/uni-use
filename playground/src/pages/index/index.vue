@@ -11,6 +11,10 @@ watchEffect(() => {
 function onUpdateClipboardData() {
   clipboardData.value = Math.random().toFixed(2).toString()
 }
+
+function openRequestDemo(): void {
+  uni.navigateTo({ url: '/pages/request/index' })
+}
 </script>
 
 <template>
@@ -22,8 +26,11 @@ function onUpdateClipboardData() {
       </text>
     </view>
     {{ clipboardData }}
-    <button @click="onUpdateClipboardData">
+    <button hover-class="press-feedback" :hover-start-time="0" :hover-stay-time="150" @click="onUpdateClipboardData">
       Update Clipboard Data
+    </button>
+    <button hover-class="press-feedback" :hover-start-time="0" :hover-stay-time="150" @click="openRequestDemo">
+      useRequest 请求演示
     </button>
   </view>
 </template>
