@@ -92,7 +92,6 @@
     "@dcloudio/uni-app": "catalog:"
   },
   "devDependencies": {
-    "@dcloudio/uni-app": "catalog:",
     "@dcloudio/uni-cli-shared": "catalog:",
     "@dcloudio/uni-h5": "catalog:",
     "@dcloudio/uni-h5-vue": "catalog:",
