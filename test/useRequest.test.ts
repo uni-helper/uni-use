@@ -1,6 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useRequest } from '../src/useRequest'
+
+function createMockRequestTask() {
+  return {
+    abort: vi.fn(),
+    onHeadersReceived: vi.fn(),
+    offHeadersReceived: vi.fn(),
+  }
+}
+
+interface CapturedRequestCall {
+  success: (raw: UniApp.RequestSuccessCallbackResult) => void
+}
+
+function createSuccessResult(data: UniApp.RequestSuccessCallbackResult['data']): UniApp.RequestSuccessCallbackResult {
+  return {
+    data,
+    statusCode: 200,
+    header: {},
+    cookies: [],
+  }
+}
 
 describe('useRequest', () => {
   // 模拟请求任务
@@ -261,6 +283,19 @@ describe('useRequest 状态机', () => {
     })
   })
 
+  it('响应式 URL 变成空字符串时按无效 URL 拒绝', async () => {
+    const task = createMockRequestTask()
+    const spy = vi.spyOn(uni, 'request').mockImplementation((() => task) as unknown as typeof uni.request)
+    const url = ref('/api/a')
+    const req = useRequest(url, {}, { immediate: false })
+
+    url.value = ''
+    await expect(req.execute()).rejects.toEqual({
+      errMsg: 'Invalid URL provided for uni.request.',
+    })
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('abort 之后 await 不会挂起', { timeout: 1000 }, async () => {
     const task = {
       abort: vi.fn(),
@@ -294,5 +329,95 @@ describe('useRequest 状态机', () => {
     calls[0].success({ ...response, data: 'old' })
 
     expect(req.data.value).toBe('new')
+  })
+
+  it('默认中止上一个请求', () => {
+    const tasks = [
+      createMockRequestTask(),
+      createMockRequestTask(),
+    ]
+    const spy = vi.spyOn(uni, 'request')
+    let index = 0
+    spy.mockImplementation((() => {
+      const task = tasks[index]
+      index += 1
+      return task
+    }) as unknown as typeof uni.request)
+
+    const req = useRequest('/api/a', {}, { immediate: false })
+    const execute = req.execute as () => Promise<unknown>
+
+    execute()
+    execute()
+
+    expect(tasks[0].abort).toHaveBeenCalled()
+    expect(tasks[1].abort).not.toHaveBeenCalled()
+  })
+
+  it('abortPrevious 为 false 时不中止旧请求，且忽略旧响应', async () => {
+    const tasks = [
+      createMockRequestTask(),
+      createMockRequestTask(),
+    ]
+    const calls: CapturedRequestCall[] = []
+    const spy = vi.spyOn(uni, 'request')
+    let index = 0
+    spy.mockImplementation(((options: CapturedRequestCall) => {
+      calls.push(options)
+      const task = tasks[index]
+      index += 1
+      return task
+    }) as unknown as typeof uni.request)
+
+    const req = useRequest('/api/a', {}, { immediate: false, abortPrevious: false })
+    const execute = req.execute as () => Promise<unknown>
+
+    const first = execute()
+    const second = execute()
+
+    expect(tasks[0].abort).not.toHaveBeenCalled()
+
+    calls[1].success(createSuccessResult('new'))
+    calls[0].success(createSuccessResult('old'))
+
+    await Promise.all([first, second])
+    expect(req.data.value).toBe('new')
+    expect(req.isFinished.value).toBe(true)
+  })
+
+  it('无效 URL 会中止旧请求并忽略它的回调', async () => {
+    const task = createMockRequestTask()
+    const calls: CapturedRequestCall[] = []
+    const spy = vi.spyOn(uni, 'request')
+    spy.mockImplementation(((options: CapturedRequestCall) => {
+      calls.push(options)
+      return task
+    }) as unknown as typeof uni.request)
+
+    const req = useRequest(undefined, { immediate: false })
+    const execute = req.execute as (url?: string) => Promise<unknown>
+
+    execute('/api/a')
+    await expect(execute()).rejects.toEqual({
+      errMsg: 'Invalid URL provided for uni.request.',
+    })
+
+    expect(task.abort).toHaveBeenCalled()
+    expect(req.isLoading.value).toBe(false)
+    expect(req.isFinished.value).toBe(true)
+    expect(req.isAborted.value).toBe(false)
+
+    calls[0].success(createSuccessResult('old'))
+    expect(req.data.value).toBeUndefined()
+  })
+})
+
+describe('useRequest 类型', () => {
+  it('initialData 决定 data 是否包含 undefined', () => {
+    const withInitial = useRequest<number>('/api/test', {}, { immediate: false, initialData: 1 })
+    expectTypeOf(withInitial.data).toEqualTypeOf<Ref<number>>()
+
+    const withoutInitial = useRequest<number>('/api/test', {}, { immediate: false })
+    expectTypeOf(withoutInitial.data).toEqualTypeOf<Ref<number | undefined>>()
   })
 })

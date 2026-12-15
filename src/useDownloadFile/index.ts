@@ -1,18 +1,24 @@
 import type { Ref, ShallowRef } from 'vue'
+import type { UniTaskOptionsBase, UniTaskOptionsWithInitialData } from '../uni-task'
 import { shallowRef } from 'vue'
-import { createUniTask } from '../uni-task'
-import { isString, noop } from '../utils'
+import { createInvalidUrlResult, createUniTask, normalizeUniTaskOptions } from '../uni-task'
+import { isString } from '../utils'
 
-/** 对标 @vueuse/core v10.7.1 useAxios */
+/**
+ * 下载文件
+ *
+ * https://uniapp.dcloud.net.cn/api/request/network-file.html#downloadfile
+ * 接口对标 @vueuse/integrations useAxios 14.3.0
+ */
 
-export interface UseDownloadFileReturn<T> {
+export interface UseDownloadFileReturn<T, O extends UseDownloadFileOptions = UseDownloadFileOptions<T>> {
   task: ShallowRef<UniApp.DownloadTask | undefined>
 
   /** uni.downloadFile 响应 */
   response: ShallowRef<UniApp.DownloadSuccessData | undefined>
 
   /** uni.downloadFile 响应中的数据 */
-  data: Ref<T | undefined>
+  data: O extends UseDownloadFileOptionsWithInitialData<T> ? Ref<T> : Ref<T | undefined>
 
   /** 下载是否完成 */
   isFinished: Ref<boolean>
@@ -35,134 +41,104 @@ export interface UseDownloadFileReturn<T> {
   /** isAborted 的别名 */
   isCanceled: Ref<boolean>
 }
-export interface StrictUseDownloadFileReturn<T> extends UseDownloadFileReturn<T> {
+export interface StrictUseDownloadFileReturn<T, O extends UseDownloadFileOptions = UseDownloadFileOptions<T>> extends UseDownloadFileReturn<T, O> {
   /** 手动开始下载 */
   execute: (
-    url?: string | UniApp.DownloadFileOption,
-    config?: UniApp.DownloadFileOption,
-  ) => PromiseLike<StrictUseDownloadFileReturn<T>>
+    url?: string | Partial<UniApp.DownloadFileOption>,
+    config?: Partial<UniApp.DownloadFileOption>,
+  ) => PromiseLike<StrictUseDownloadFileReturn<T, O>>
 }
-export interface EasyUseDownloadFileReturn<T> extends UseDownloadFileReturn<T> {
+export interface EasyUseDownloadFileReturn<T, O extends UseDownloadFileOptions = UseDownloadFileOptions<T>> extends UseDownloadFileReturn<T, O> {
   /** 手动开始下载 */
   execute: (
     url: string,
-    config?: UniApp.DownloadFileOption,
-  ) => PromiseLike<EasyUseDownloadFileReturn<T>>
+    config?: Partial<UniApp.DownloadFileOption>,
+  ) => PromiseLike<EasyUseDownloadFileReturn<T, O>>
 }
-export type OverallUseDownloadFileReturn<T>
-  = | StrictUseDownloadFileReturn<T>
-    | EasyUseDownloadFileReturn<T>
+export type OverallUseDownloadFileReturn<T, O extends UseDownloadFileOptions = UseDownloadFileOptions<T>>
+  = | StrictUseDownloadFileReturn<T, O>
+    | EasyUseDownloadFileReturn<T, O>
 
-export interface UseDownloadFileOptions<T = any> {
-  /** 自动开始下载 */
-  immediate?: boolean
+export interface UseDownloadFileOptionsBase<T = any> extends UniTaskOptionsBase<T> {}
+export interface UseDownloadFileOptionsWithInitialData<T> extends UniTaskOptionsWithInitialData<T> {}
+export type UseDownloadFileOptions<T = any>
+  = | UseDownloadFileOptionsBase<T>
+    | UseDownloadFileOptionsWithInitialData<T>
 
-  /**
-   * 用 shallowRef 存值
-   *
-   * @default true
-   */
-  shallow?: boolean
-
-  /** 下载错误时的回调 */
-  onError?: (e: UniApp.GeneralCallbackResult) => void
-
-  /** 下载成功时的回调 */
-  onSuccess?: (data: T) => void
-
-  /** 初始数据 */
-  initialData?: T
-
-  /** 执行前把状态重置为初始值 */
-  resetOnExecute?: boolean
-
-  /** 下载结束时的回调 */
-  onFinish?: (result?: UniApp.GeneralCallbackResult) => void
-}
-
-export function useDownloadFile<T = any>(
+export function useDownloadFile<T = any, O extends UseDownloadFileOptionsWithInitialData<T> = UseDownloadFileOptionsWithInitialData<T>>(
   url: string,
-  config?: UniApp.DownloadFileOption,
-  options?: UseDownloadFileOptions,
-): StrictUseDownloadFileReturn<T> & PromiseLike<StrictUseDownloadFileReturn<T>>
-export function useDownloadFile<T = any>(
-  config?: UniApp.DownloadFileOption,
-): EasyUseDownloadFileReturn<T> & PromiseLike<EasyUseDownloadFileReturn<T>>
+  config: Partial<UniApp.DownloadFileOption> | undefined,
+  options: O,
+): StrictUseDownloadFileReturn<T, O> & PromiseLike<StrictUseDownloadFileReturn<T, O>>
+export function useDownloadFile<T = any, O extends UseDownloadFileOptionsBase<T> = UseDownloadFileOptionsBase<T>>(
+  url: string,
+  config?: Partial<UniApp.DownloadFileOption>,
+  options?: O,
+): StrictUseDownloadFileReturn<T, O> & PromiseLike<StrictUseDownloadFileReturn<T, O>>
+export function useDownloadFile<T = any, O extends UseDownloadFileOptionsWithInitialData<T> = UseDownloadFileOptionsWithInitialData<T>>(
+  config: Partial<UniApp.DownloadFileOption> | undefined,
+  options: O,
+): EasyUseDownloadFileReturn<T, O> & PromiseLike<EasyUseDownloadFileReturn<T, O>>
+export function useDownloadFile<T = any, O extends UseDownloadFileOptionsBase<T> = UseDownloadFileOptionsBase<T>>(
+  config?: Partial<UniApp.DownloadFileOption>,
+  options?: O,
+): EasyUseDownloadFileReturn<T, O> & PromiseLike<EasyUseDownloadFileReturn<T, O>>
 
 /** uni.downloadFile 的封装 */
-export function useDownloadFile<T = any>(
-  ...args: any[]
-): OverallUseDownloadFileReturn<T> & PromiseLike<OverallUseDownloadFileReturn<T>> {
-  const url: string | undefined = typeof args[0] === 'string'
+export function useDownloadFile<T = any, O extends UseDownloadFileOptions<T> = UseDownloadFileOptions<T>>(
+  ...args: unknown[]
+): OverallUseDownloadFileReturn<T, O> & PromiseLike<OverallUseDownloadFileReturn<T, O>> {
+  const url: string | undefined = isString(args[0])
     ? args[0]
     : undefined
   const argsPlaceholder = isString(url)
     ? 1
     : 0
-  const defaultOptions: UseDownloadFileOptions<T> = {
+
+  const defaultConfig: Partial<UniApp.DownloadFileOption> = (args[0 + argsPlaceholder] as Partial<UniApp.DownloadFileOption> | undefined) ?? {}
+  const optionsArg = args[1 + argsPlaceholder] as UseDownloadFileOptions<T> | undefined
+  const { options, initialData } = normalizeUniTaskOptions<T>(optionsArg, {
     immediate: !!argsPlaceholder,
     shallow: true,
-  }
-  let defaultConfig: Partial<UniApp.DownloadFileOption> = {}
-  let options: UseDownloadFileOptions<T> = defaultOptions
+    abortPrevious: true,
+  })
+  const resolvedUrl = url ?? defaultConfig.url
 
-  if (args.length > 0 + argsPlaceholder) {
-    defaultConfig = args[0 + argsPlaceholder]
-  }
-
-  if (args.length === 3) {
-    options = args[0 + argsPlaceholder]
-  }
-
-  const {
-    initialData,
-    shallow,
-    onSuccess = noop,
-    onError = noop,
-    onFinish = noop,
-    immediate,
-    resetOnExecute = false,
-  } = options
+  const { immediate } = options
 
   const task = shallowRef<UniApp.DownloadTask>()
 
   const uniTask = createUniTask<UniApp.DownloadSuccessData, T>({
-    shallow,
+    ...options,
     initialData,
-    resetOnExecute,
     toData: (raw) => {
       // SAFETY: 官方类型没有 data。部分平台把响应体放在这里。
       const withData = raw as unknown as { data?: T }
       return withData?.data ?? { tempFilePath: raw?.tempFilePath } as T
     },
-    onSuccess,
-    onError,
-    onFinish,
   })
 
   const { data, response, error, isFinished, isLoading, isAborted, abort } = uniTask
 
   // result 建好后再赋值。execute 返回它，保证拿到同一个 thenable。
-  let promise: Promise<OverallUseDownloadFileReturn<T>>
+  let promise: Promise<OverallUseDownloadFileReturn<T, O>>
 
-  const execute: OverallUseDownloadFileReturn<T>['execute'] = (
-    executeUrl: string | UniApp.DownloadFileOption | undefined = url,
+  const execute: OverallUseDownloadFileReturn<T, O>['execute'] = (
+    executeUrl: string | Partial<UniApp.DownloadFileOption> | undefined = url,
     config: Partial<UniApp.DownloadFileOption> = {},
   ) => {
     const _url = typeof executeUrl === 'string'
       ? executeUrl
-      : url ?? config.url
+      : resolvedUrl ?? config.url
 
-    if (_url === undefined) {
-      uniTask.fail({
-        errMsg: 'Invalid URL provided for uni.downloadFile.',
-      })
+    if (_url === undefined || _url === '') {
+      uniTask.fail(createInvalidUrlResult('downloadFile'))
       return promise
     }
 
     const _config = {
       ...defaultConfig,
-      ...(typeof executeUrl === 'object'
+      ...(executeUrl && typeof executeUrl === 'object'
         ? executeUrl
         : config),
       url: _url,
@@ -189,16 +165,16 @@ export function useDownloadFile<T = any>(
     isCanceled: isAborted,
     abort,
     execute,
-  } as OverallUseDownloadFileReturn<T>
+  } as OverallUseDownloadFileReturn<T, O>
 
   promise = uniTask.createPromise(result)
 
-  if (immediate && url) {
-    (execute as StrictUseDownloadFileReturn<T>['execute'])()
+  if (immediate && resolvedUrl) {
+    (execute as StrictUseDownloadFileReturn<T, O>['execute'])()
   }
 
   return {
     ...result,
     ...promise,
-  } as OverallUseDownloadFileReturn<T> & Promise<OverallUseDownloadFileReturn<T>>
+  } as OverallUseDownloadFileReturn<T, O> & Promise<OverallUseDownloadFileReturn<T, O>>
 }

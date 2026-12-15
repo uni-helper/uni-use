@@ -1,18 +1,24 @@
 import type { Ref, ShallowRef } from 'vue'
+import type { UniTaskOptionsBase, UniTaskOptionsWithInitialData } from '../uni-task'
 import { shallowRef } from 'vue'
-import { createUniTask } from '../uni-task'
-import { isString, noop } from '../utils'
+import { createInvalidUrlResult, createUniTask, normalizeUniTaskOptions } from '../uni-task'
+import { isString } from '../utils'
 
-/** 对标 @vueuse/core v10.7.1 useAxios */
+/**
+ * 上传文件
+ *
+ * https://uniapp.dcloud.net.cn/api/request/network-file.html#uploadfile
+ * 接口对标 @vueuse/integrations useAxios 14.3.0
+ */
 
-export interface UseUploadFileReturn<T> {
+export interface UseUploadFileReturn<T, O extends UseUploadFileOptions = UseUploadFileOptions<T>> {
   task: ShallowRef<UniApp.UploadTask | undefined>
 
   /** uni.uploadFile 响应 */
   response: ShallowRef<UniApp.UploadFileSuccessCallbackResult | undefined>
 
   /** uni.uploadFile 响应中的数据 */
-  data: Ref<T | undefined>
+  data: O extends UseUploadFileOptionsWithInitialData<T> ? Ref<T> : Ref<T | undefined>
 
   /** 上传是否完成 */
   isFinished: Ref<boolean>
@@ -35,130 +41,100 @@ export interface UseUploadFileReturn<T> {
   /** isAborted 的别名 */
   isCanceled: Ref<boolean>
 }
-export interface StrictUseUploadFileReturn<T> extends UseUploadFileReturn<T> {
+export interface StrictUseUploadFileReturn<T, O extends UseUploadFileOptions = UseUploadFileOptions<T>> extends UseUploadFileReturn<T, O> {
   /** 手动开始上传 */
   execute: (
-    url?: string | UniApp.UploadFileOption,
-    config?: UniApp.UploadFileOption,
-  ) => PromiseLike<StrictUseUploadFileReturn<T>>
+    url?: string | Partial<UniApp.UploadFileOption>,
+    config?: Partial<UniApp.UploadFileOption>,
+  ) => PromiseLike<StrictUseUploadFileReturn<T, O>>
 }
-export interface EasyUseUploadFileReturn<T> extends UseUploadFileReturn<T> {
+export interface EasyUseUploadFileReturn<T, O extends UseUploadFileOptions = UseUploadFileOptions<T>> extends UseUploadFileReturn<T, O> {
   /** 手动开始上传 */
   execute: (
     url: string,
-    config?: UniApp.UploadFileOption,
-  ) => PromiseLike<EasyUseUploadFileReturn<T>>
+    config?: Partial<UniApp.UploadFileOption>,
+  ) => PromiseLike<EasyUseUploadFileReturn<T, O>>
 }
-export type OverallUseUploadFileReturn<T>
-  = | StrictUseUploadFileReturn<T>
-    | EasyUseUploadFileReturn<T>
+export type OverallUseUploadFileReturn<T, O extends UseUploadFileOptions = UseUploadFileOptions<T>>
+  = | StrictUseUploadFileReturn<T, O>
+    | EasyUseUploadFileReturn<T, O>
 
-export interface UseUploadFileOptions<T = any> {
-  /** 自动开始上传 */
-  immediate?: boolean
+export interface UseUploadFileOptionsBase<T = any> extends UniTaskOptionsBase<T> {}
+export interface UseUploadFileOptionsWithInitialData<T> extends UniTaskOptionsWithInitialData<T> {}
+export type UseUploadFileOptions<T = any>
+  = | UseUploadFileOptionsBase<T>
+    | UseUploadFileOptionsWithInitialData<T>
 
-  /**
-   * 用 shallowRef 存值
-   *
-   * @default true
-   */
-  shallow?: boolean
-
-  /** 上传错误时的回调 */
-  onError?: (e: UniApp.GeneralCallbackResult) => void
-
-  /** 上传成功时的回调 */
-  onSuccess?: (data: T) => void
-
-  /** 初始数据 */
-  initialData?: T
-
-  /** 执行前把状态重置为初始值 */
-  resetOnExecute?: boolean
-
-  /** 上传结束时的回调 */
-  onFinish?: (result?: UniApp.GeneralCallbackResult) => void
-}
-
-export function useUploadFile<T = any>(
+export function useUploadFile<T = any, O extends UseUploadFileOptionsWithInitialData<T> = UseUploadFileOptionsWithInitialData<T>>(
   url: string,
-  config?: UniApp.UploadFileOption,
-  options?: UseUploadFileOptions,
-): StrictUseUploadFileReturn<T> & PromiseLike<StrictUseUploadFileReturn<T>>
-export function useUploadFile<T = any>(
-  config?: UniApp.UploadFileOption,
-): EasyUseUploadFileReturn<T> & PromiseLike<EasyUseUploadFileReturn<T>>
+  config: Partial<UniApp.UploadFileOption> | undefined,
+  options: O,
+): StrictUseUploadFileReturn<T, O> & PromiseLike<StrictUseUploadFileReturn<T, O>>
+export function useUploadFile<T = any, O extends UseUploadFileOptionsBase<T> = UseUploadFileOptionsBase<T>>(
+  url: string,
+  config?: Partial<UniApp.UploadFileOption>,
+  options?: O,
+): StrictUseUploadFileReturn<T, O> & PromiseLike<StrictUseUploadFileReturn<T, O>>
+export function useUploadFile<T = any, O extends UseUploadFileOptionsWithInitialData<T> = UseUploadFileOptionsWithInitialData<T>>(
+  config: Partial<UniApp.UploadFileOption> | undefined,
+  options: O,
+): EasyUseUploadFileReturn<T, O> & PromiseLike<EasyUseUploadFileReturn<T, O>>
+export function useUploadFile<T = any, O extends UseUploadFileOptionsBase<T> = UseUploadFileOptionsBase<T>>(
+  config?: Partial<UniApp.UploadFileOption>,
+  options?: O,
+): EasyUseUploadFileReturn<T, O> & PromiseLike<EasyUseUploadFileReturn<T, O>>
 
 /** uni.uploadFile 的封装 */
-export function useUploadFile<T = any>(
-  ...args: any[]
-): OverallUseUploadFileReturn<T> & PromiseLike<OverallUseUploadFileReturn<T>> {
-  const url: string | undefined = typeof args[0] === 'string'
+export function useUploadFile<T = any, O extends UseUploadFileOptions<T> = UseUploadFileOptions<T>>(
+  ...args: unknown[]
+): OverallUseUploadFileReturn<T, O> & PromiseLike<OverallUseUploadFileReturn<T, O>> {
+  const url: string | undefined = isString(args[0])
     ? args[0]
     : undefined
   const argsPlaceholder = isString(url)
     ? 1
     : 0
-  const defaultOptions: UseUploadFileOptions<T> = {
+
+  const defaultConfig: Partial<UniApp.UploadFileOption> = (args[0 + argsPlaceholder] as Partial<UniApp.UploadFileOption> | undefined) ?? {}
+  const optionsArg = args[1 + argsPlaceholder] as UseUploadFileOptions<T> | undefined
+  const { options, initialData } = normalizeUniTaskOptions<T>(optionsArg, {
     immediate: !!argsPlaceholder,
     shallow: true,
-  }
-  let defaultConfig: Partial<UniApp.UploadFileOption> = {}
-  let options: UseUploadFileOptions<T> = defaultOptions
+    abortPrevious: true,
+  })
+  const resolvedUrl = url ?? defaultConfig.url
 
-  if (args.length > 0 + argsPlaceholder) {
-    defaultConfig = args[0 + argsPlaceholder]
-  }
-
-  if (args.length === 3) {
-    options = args[0 + argsPlaceholder]
-  }
-
-  const {
-    initialData,
-    shallow,
-    onSuccess = noop,
-    onError = noop,
-    onFinish = noop,
-    immediate,
-    resetOnExecute = false,
-  } = options
+  const { immediate } = options
 
   const task = shallowRef<UniApp.UploadTask>()
 
   const uniTask = createUniTask<UniApp.UploadFileSuccessCallbackResult, T>({
-    shallow,
+    ...options,
     initialData,
-    resetOnExecute,
     toData: raw => raw.data as unknown as T,
-    onSuccess,
-    onError,
-    onFinish,
   })
 
   const { data, response, error, isFinished, isLoading, isAborted, abort } = uniTask
 
   // result 建好后再赋值。execute 返回它，保证拿到同一个 thenable。
-  let promise: Promise<OverallUseUploadFileReturn<T>>
+  let promise: Promise<OverallUseUploadFileReturn<T, O>>
 
-  const execute: OverallUseUploadFileReturn<T>['execute'] = (
-    executeUrl: string | UniApp.UploadFileOption | undefined = url,
+  const execute: OverallUseUploadFileReturn<T, O>['execute'] = (
+    executeUrl: string | Partial<UniApp.UploadFileOption> | undefined = url,
     config: Partial<UniApp.UploadFileOption> = {},
   ) => {
     const _url = typeof executeUrl === 'string'
       ? executeUrl
-      : url ?? config.url
+      : resolvedUrl ?? config.url
 
-    if (_url === undefined) {
-      uniTask.fail({
-        errMsg: 'Invalid URL provided for uni.uploadFile.',
-      })
+    if (_url === undefined || _url === '') {
+      uniTask.fail(createInvalidUrlResult('uploadFile'))
       return promise
     }
 
     const _config = {
       ...defaultConfig,
-      ...(typeof executeUrl === 'object'
+      ...(executeUrl && typeof executeUrl === 'object'
         ? executeUrl
         : config),
       url: _url,
@@ -185,16 +161,16 @@ export function useUploadFile<T = any>(
     isCanceled: isAborted,
     abort,
     execute,
-  } as OverallUseUploadFileReturn<T>
+  } as OverallUseUploadFileReturn<T, O>
 
   promise = uniTask.createPromise(result)
 
-  if (immediate && url) {
-    (execute as StrictUseUploadFileReturn<T>['execute'])()
+  if (immediate && resolvedUrl) {
+    (execute as StrictUseUploadFileReturn<T, O>['execute'])()
   }
 
   return {
     ...result,
     ...promise,
-  } as OverallUseUploadFileReturn<T> & Promise<OverallUseUploadFileReturn<T>>
+  } as OverallUseUploadFileReturn<T, O> & Promise<OverallUseUploadFileReturn<T, O>>
 }

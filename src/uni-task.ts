@@ -42,11 +42,81 @@ export interface CreateUniTaskOptions<TRaw, T> {
   initialData?: T
   /** 每次执行前把 data 重置为 initialData。默认 false。 */
   resetOnExecute?: boolean
+  /** 新任务开始时中止上一个任务。默认 true。 */
+  abortPrevious?: boolean
   /** 从原始响应取出 data。 */
   toData: (raw: TRaw) => T
   onSuccess?: (data: T) => void
   onError?: (error: UniApp.GeneralCallbackResult) => void
   onFinish?: (result?: UniApp.GeneralCallbackResult) => void
+}
+
+/** 请求、下载和上传共用的可选项。 */
+export interface UniTaskOptionsBase<T> {
+  /** 自动开始任务 */
+  immediate?: boolean
+
+  /**
+   * 用 shallowRef 存值
+   *
+   * @default true
+   */
+  shallow?: boolean
+
+  /**
+   * 新任务开始时中止上一个任务
+   *
+   * @default true
+   */
+  abortPrevious?: boolean
+
+  /** 任务错误时的回调 */
+  onError?: (e: UniApp.GeneralCallbackResult) => void
+
+  /** 任务成功时的回调 */
+  onSuccess?: (data: T) => void
+
+  /** 执行前把状态重置为初始值 */
+  resetOnExecute?: boolean
+
+  /** 任务结束时的回调 */
+  onFinish?: (result?: UniApp.GeneralCallbackResult) => void
+}
+
+/** 带初始数据的任务可选项。 */
+export interface UniTaskOptionsWithInitialData<T> extends UniTaskOptionsBase<T> {
+  /** 初始数据 */
+  initialData: T
+}
+
+export type UniTaskOptions<T> = UniTaskOptionsBase<T> | UniTaskOptionsWithInitialData<T>
+
+export interface NormalizedUniTaskOptions<T> {
+  options: UniTaskOptionsBase<T>
+  initialData: T | undefined
+}
+
+/** 合并默认选项，并取出可选的 initialData。 */
+export function normalizeUniTaskOptions<T>(
+  options: UniTaskOptions<T> | undefined,
+  defaults: UniTaskOptionsBase<T>,
+): NormalizedUniTaskOptions<T> {
+  const source = (options ?? {}) as UniTaskOptionsBase<T> & { initialData?: T }
+  const { initialData, ...rest } = source
+  return {
+    options: {
+      ...defaults,
+      ...rest,
+    },
+    initialData,
+  }
+}
+
+/** 生成缺少 URL 时的错误对象。 */
+export function createInvalidUrlResult(
+  api: 'request' | 'downloadFile' | 'uploadFile',
+): UniApp.GeneralCallbackResult {
+  return { errMsg: `Invalid URL provided for uni.${api}.` }
 }
 
 /** createUniTask 的返回值。 */
@@ -84,6 +154,7 @@ export function createUniTask<TRaw, T>(options: CreateUniTaskOptions<TRaw, T>): 
     shallow = true,
     initialData,
     resetOnExecute = false,
+    abortPrevious = true,
     toData,
     onSuccess = noop,
     onError = noop,
@@ -126,8 +197,14 @@ export function createUniTask<TRaw, T>(options: CreateUniTaskOptions<TRaw, T>): 
 
   /** 记录前置错误，并把状态设为已完成。 */
   function fail(err: UniApp.GeneralCallbackResult): void {
+    if (abortPrevious) {
+      abort()
+    }
+    // 旧任务可能还在执行。递增计数，让它的回调不再写入状态。
+    executeCounter += 1
     error.value = err
-    isFinished.value = true
+    isAborted.value = false
+    loading(false)
   }
 
   /** 生成对外返回的 thenable。await 的值是传入的 result。 */
@@ -149,7 +226,9 @@ export function createUniTask<TRaw, T>(options: CreateUniTaskOptions<TRaw, T>): 
     if (resetOnExecute) {
       data.value = initialData
     }
-    abort()
+    if (abortPrevious) {
+      abort()
+    }
     loading(true)
 
     executeCounter += 1
