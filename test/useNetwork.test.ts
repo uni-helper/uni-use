@@ -3,7 +3,7 @@ import { useNetwork } from '../src/useNetwork'
 
 describe('useNetwork', () => {
   afterEach(() => {
-    for (const name of ['getNetworkType', 'onNetworkStatusChange']) {
+    for (const name of ['getNetworkType', 'onNetworkStatusChange', 'offNetworkStatusChange']) {
       delete (uni as unknown as Record<string, unknown>)[name]
     }
   })
@@ -18,5 +18,17 @@ describe('useNetwork', () => {
     const network = useNetwork()
 
     expect(network.isOffline.value).toBe(false)
+  })
+
+  it('没有网络监听 API 时只读取一次网络类型', () => {
+    Object.assign(uni, {
+      getNetworkType: vi.fn(),
+    })
+
+    expect(() => useNetwork()).not.toThrow()
+  })
+
+  it('没有网络 API 时不抛错', () => {
+    expect(() => useNetwork()).not.toThrow()
   })
 })

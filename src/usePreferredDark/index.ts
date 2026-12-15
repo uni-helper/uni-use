@@ -17,8 +17,8 @@ import { tryOnScopeDispose } from '../tryOnScopeDispose'
  */
 export function usePreferredDark(): Readonly<Ref<boolean>> {
   const device = uni.getDeviceInfo() as UniAppXInfo
-  // 前一个来源缺失时才读下一个。避免多余调用。
-  const prefersDark = ref((device.osTheme ?? uni.getAppBaseInfo().hostTheme ?? uni.getSystemInfoSync().osTheme) === 'dark')
+  // 前一个来源缺失或为空字符串时，才读下一个。避免多余调用。
+  const prefersDark = ref((device.osTheme || uni.getAppBaseInfo().hostTheme || uni.getSystemInfoSync().osTheme) === 'dark')
 
   const api = uni as unknown as UniAppXApi
 
@@ -41,7 +41,7 @@ export function usePreferredDark(): Readonly<Ref<boolean>> {
       prefersDark.value = theme === 'dark'
     }
     uni.onThemeChange(callback)
-    tryOnScopeDispose(() => uni.offThemeChange(callback))
+    tryOnScopeDispose(() => uni.offThemeChange?.(callback))
   }
 
   return readonly(prefersDark)

@@ -234,12 +234,14 @@ export function useSocket<Data = any>(
   // https://uniapp.dcloud.net.cn/api/request/socket-task.html#sockettask-close
   const close: SocketTask['close'] = ({ code = 1000, reason } = {}) => {
     resetRetry()
+    explicitlyClosed = true
+    status.value = 'CLOSED'
+    bufferedData = []
+    resetHeartbeat()
+    heartbeatPause?.()
     if (!taskRef.value) {
       return
     }
-    explicitlyClosed = true
-    resetHeartbeat()
-    heartbeatPause?.()
     taskRef.value.close({ code, reason })
     // 立即丢掉引用。旧 task 的 onClose 不会再改状态或触发重连。
     taskRef.value = undefined
@@ -306,7 +308,7 @@ export function useSocket<Data = any>(
       }
       const { retries = -1, delay = 1000, onFailed } = resolveNestedOptions(autoReconnect)
       retried += 1
-      if (typeof retries === 'number' && (retries < 0 || retried < retries)) {
+      if (typeof retries === 'number' && (retries < 0 || retried <= retries)) {
         retryTimeout = setTimeout(_init, delay)
       }
       else if (typeof retries === 'function' && retries()) {

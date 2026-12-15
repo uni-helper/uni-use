@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useSocket } from '../src/useSocket'
+import { sleep } from '../src/utils'
 import { useSetup } from './index'
 
 interface FakeSocket {
@@ -88,5 +89,52 @@ describe('useSocket', () => {
     expect(sent).toHaveLength(100)
     expect(sent[0]).toBe('message-50')
     expect(sent.at(-1)).toBe('message-149')
+  })
+
+  it('close 立即把状态设为 CLOSED', () => {
+    const { sockets } = stubConnectSocket()
+    const socket = useSetup(() => useSocket('wss://a.example.com'))
+
+    sockets[0].handlers.open.forEach(fn => fn({}))
+    expect(socket.status).toBe('OPEN')
+
+    socket.close()
+    expect(socket.status).toBe('CLOSED')
+    expect(socket.isOpen).toBe(false)
+
+    sockets[0].handlers.close.forEach(fn => fn({ code: 1000, reason: '' }))
+    expect(socket.status).toBe('CLOSED')
+  })
+
+  it('数值 retries 为 1 时只重连一次', async () => {
+    const { sockets } = stubConnectSocket()
+    const vm = useSetup(() => useSocket('wss://a.example.com', {
+      autoReconnect: { retries: 1, delay: 1 },
+    }))
+
+    expect(sockets).toHaveLength(1)
+    sockets[0].handlers.close.forEach(fn => fn({ code: 1006, reason: '' }))
+    await sleep(10)
+    expect(sockets).toHaveLength(2)
+
+    sockets[1].handlers.close.forEach(fn => fn({ code: 1006, reason: '' }))
+    await sleep(10)
+    expect(sockets).toHaveLength(2)
+
+    vm.unmount()
+  })
+
+  it('切换 url 时不把旧连接的缓冲消息发给新连接', async () => {
+    const { sockets } = stubConnectSocket()
+    const url = ref('wss://old.example.com')
+    const socket = useSetup(() => useSocket(url))
+
+    socket.send('for-old-host')
+    url.value = 'wss://new.example.com'
+    await nextTick()
+
+    expect(sockets).toHaveLength(2)
+    sockets[1].handlers.open.forEach(fn => fn({}))
+    expect(sockets[1].task.send).not.toHaveBeenCalled()
   })
 })

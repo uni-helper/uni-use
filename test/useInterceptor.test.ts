@@ -6,7 +6,7 @@ describe('useInterceptor', () => {
     expect(useInterceptor).toBeDefined()
   })
 
-  it('invoke args', () => {
+  it('invoke args', async () => {
     const key = 'custom-key'
 
     const stop = useInterceptor('getStorage', {
@@ -15,7 +15,9 @@ describe('useInterceptor', () => {
       },
     })
 
-    uni.getStorage({ key })
+    await uni.getStorage({ key }).catch(() => {
+      // 该 key 不存在。只验证 invoke 参数。
+    })
 
     stop()
   })
@@ -86,5 +88,74 @@ describe('useInterceptor 回调', () => {
     expect(options.success).toBe(success)
 
     stop()
+  })
+
+  it('同步异常会继续抛给调用方', () => {
+    const uniRecord = uni as unknown as Record<string, unknown>
+    uniRecord.testThrowSync = () => {
+      throw new Error('boom')
+    }
+    const fail = vi.fn()
+    const stop = useInterceptor('testThrowSync' as never, { fail })
+
+    expect(() => {
+      const wrapper = uniRecord.testThrowSync as () => void
+      wrapper()
+    }).toThrow('boom')
+    expect(fail).toHaveBeenCalled()
+
+    stop()
+    delete uniRecord.testThrowSync
+  })
+
+  it('promise 拒绝会继续传给调用方，complete 在失败回调之后执行', async () => {
+    const order: string[] = []
+    const stop = useInterceptor('getStorage', {
+      fail: () => {
+        order.push('fail')
+      },
+      complete: () => {
+        order.push('complete')
+      },
+    })
+
+    const promise = uni.getStorage({ key: 'interceptor-missing-key' })
+    await expect(promise).rejects.toThrow()
+    expect(order).toEqual(['fail', 'complete'])
+
+    stop()
+  })
+
+  it('调用方 complete 回调能收到结果参数', async () => {
+    const key = 'interceptor-complete-arg'
+    uni.setStorageSync(key, 'value')
+    const stop = useInterceptor('getStorage', {})
+
+    const { promise, resolve } = Promise.withResolvers<unknown>()
+    uni.getStorage({
+      key,
+      success: () => {},
+      complete: res => resolve(res),
+    })
+    const result = await promise
+
+    expect(result).toBeDefined()
+    expect(result).toHaveProperty('errMsg')
+
+    stop()
+  })
+
+  it('参数为 null 时不会读取回调属性而抛错', () => {
+    const uniRecord = uni as unknown as Record<string, unknown>
+    uniRecord.testNullArgSync = (_value: unknown) => 'ok'
+    const invoke = vi.fn()
+    const stop = useInterceptor('testNullArgSync' as never, { invoke })
+
+    const wrapper = uniRecord.testNullArgSync as (value: unknown) => unknown
+    expect(wrapper(null)).toBe('ok')
+    expect(invoke).toHaveBeenCalled()
+
+    stop()
+    delete uniRecord.testNullArgSync
   })
 })

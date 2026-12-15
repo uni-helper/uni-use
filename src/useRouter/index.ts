@@ -63,21 +63,31 @@ function refreshCurrentPages(): void {
   pages.value = getCurrentPages()
 }
 
-function warpPromiseOptions<T = any>(
+function wrapPromiseOptions<T>(
   opts: T,
-  resolve: (res: any) => any,
-  reject: (err: any) => any,
-): T & { success: (res: any) => any, fail: (err: any) => any, complete: any } {
-  let { fail, success, complete } = opts as any
-
-  fail = fail || ((err: any) => err)
-  success = success || ((res: any) => res)
-  complete = complete || (() => {})
+  resolve: (res: unknown) => void,
+  reject: (err: unknown) => void,
+): T & {
+  success: (res: unknown) => void
+  fail: (err: unknown) => void
+  complete?: (res?: unknown) => void
+} {
+  const { fail, success, complete } = opts as T & {
+    fail?: (err: unknown) => unknown
+    success?: (res: unknown) => unknown
+    complete?: (res?: unknown) => unknown
+  }
 
   return {
     ...opts,
-    success: (res: any) => resolve(success(res)),
-    fail: (err: any) => reject(fail(err)),
+    success: (res: unknown) => {
+      resolve(res)
+      success?.(res)
+    },
+    fail: (err: unknown) => {
+      reject(err)
+      fail?.(err)
+    },
     complete,
   }
 }
@@ -85,33 +95,33 @@ function warpPromiseOptions<T = any>(
 /** 切换 tabBar 页面 */
 function switchTab(options: UniNamespace.SwitchTabOptions): Promise<any> {
   return new Promise((resolve, reject) => {
-    uni.switchTab(warpPromiseOptions(options, resolve, reject))
+    uni.switchTab(wrapPromiseOptions(options, resolve, reject))
   })
 }
 
 function navigateTo(options: UniNamespace.NavigateToOptions): Promise<any> {
   return new Promise((resolve, reject) => {
-    uni.navigateTo(warpPromiseOptions(options, resolve, reject))
+    uni.navigateTo(wrapPromiseOptions(options, resolve, reject))
   })
 }
 
 function redirectTo(options: UniNamespace.RedirectToOptions): Promise<any> {
   return new Promise((resolve, reject) => {
-    uni.redirectTo(warpPromiseOptions(options, resolve, reject))
+    uni.redirectTo(wrapPromiseOptions(options, resolve, reject))
   })
 }
 
 /** 重定向。清空当前页面栈。 */
 function reLaunch(options: UniNamespace.ReLaunchOptions): Promise<any> {
   return new Promise((resolve, reject) => {
-    uni.reLaunch(warpPromiseOptions(options, resolve, reject))
+    uni.reLaunch(wrapPromiseOptions(options, resolve, reject))
   })
 }
 
 /** 返回上一页 */
 function back(options?: UniNamespace.NavigateBackOptions): Promise<any> {
   return new Promise((resolve, reject) => {
-    uni.navigateBack(warpPromiseOptions(options || {}, resolve, reject))
+    uni.navigateBack(wrapPromiseOptions(options || {}, resolve, reject))
   })
 }
 
@@ -128,7 +138,22 @@ function trySwitchTab<FN extends typeof navigateTo | typeof redirectTo>(
 
   // 未设置 tabBarList。先尝试 switchTab，失败后再跳转。
   if (tabBarUrls.length === 0) {
-    return switchTab(options).catch(() => forward(options))
+    const probeOptions: Record<string, unknown> = { ...options }
+    delete probeOptions.success
+    delete probeOptions.fail
+    delete probeOptions.complete
+    return switchTab(probeOptions as unknown as UniNamespace.SwitchTabOptions).then(
+      (res) => {
+        try {
+          options.success?.(res)
+        }
+        finally {
+          options.complete?.(res)
+        }
+        return res
+      },
+      () => forward(options),
+    )
   }
 
   const url = typeof options.url === 'string'

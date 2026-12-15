@@ -95,4 +95,50 @@ describe('useRouter', () => {
     expect(navigateTo).toHaveBeenCalledOnce()
     expect(switchTab).not.toHaveBeenCalled()
   })
+
+  it('带回调的路由 Promise 仍返回接口结果和错误', async () => {
+    const { switchTab } = stubRouter()
+    const router = useSetup(() => useRouter({ tabBarList: [] }))
+    const success = vi.fn(() => undefined)
+    const fail = vi.fn(() => undefined)
+
+    await expect(router.switchTab({ url: '/pages/index/index', success }))
+      .resolves
+      .toEqual({ errMsg: 'switchTab:ok' })
+    expect(success).toHaveBeenCalledWith({ errMsg: 'switchTab:ok' })
+
+    switchTab.mockImplementationOnce((options: { fail?: (err: unknown) => void, complete?: (err: unknown) => void }) => {
+      options.fail?.({ errMsg: 'switchTab:fail' })
+      options.complete?.({ errMsg: 'switchTab:fail' })
+    })
+
+    await expect(router.switchTab({ url: '/pages/index/index', fail }))
+      .rejects
+      .toEqual({ errMsg: 'switchTab:fail' })
+    expect(fail).toHaveBeenCalledWith({ errMsg: 'switchTab:fail' })
+  })
+
+  it('未设置 tabBarList 时回退不重复触发用户回调', async () => {
+    const { switchTab, navigateTo } = stubRouter()
+    switchTab.mockImplementation((options: { fail?: (err: unknown) => void }) => {
+      options.fail?.({ errMsg: 'switchTab:fail' })
+    })
+    const router = useSetup(() => useRouter({ tabBarList: [] }))
+    const fail = vi.fn()
+    const success = vi.fn()
+    const complete = vi.fn()
+
+    await expect(router.navigate({
+      url: '/pages/detail/index',
+      success,
+      fail,
+      complete,
+    })).resolves.toEqual({ errMsg: 'navigateTo:ok' })
+
+    expect(switchTab).toHaveBeenCalledOnce()
+    expect(navigateTo).toHaveBeenCalledOnce()
+    expect(fail).not.toHaveBeenCalled()
+    expect(success).toHaveBeenCalledOnce()
+    expect(complete).toHaveBeenCalledOnce()
+  })
 })

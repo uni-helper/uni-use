@@ -43,14 +43,22 @@ export function useNetwork(): UseNetworkReturn {
     type.value = (result?.networkType ?? 'unknown') as NetworkType
   }
 
-  uni.getNetworkType({
-    success: result => updateNetwork(result),
-  })
+  if (typeof uni.getNetworkType === 'function') {
+    uni.getNetworkType({
+      success: result => updateNetwork(result),
+    })
+  }
 
-  const callback = (result: UniApp.OnNetworkStatusChangeSuccess): void => updateNetwork(result)
-  uni.onNetworkStatusChange(callback)
-  const stop = (): void => uni.offNetworkStatusChange(callback)
-  tryOnScopeDispose(stop)
+  if (typeof uni.onNetworkStatusChange === 'function') {
+    const callback = (result: UniApp.OnNetworkStatusChangeSuccess): void => updateNetwork(result)
+    uni.onNetworkStatusChange(callback)
+    const stop = (): void => {
+      if (typeof uni.offNetworkStatusChange === 'function') {
+        uni.offNetworkStatusChange(callback)
+      }
+    }
+    tryOnScopeDispose(stop)
+  }
 
   return {
     type,

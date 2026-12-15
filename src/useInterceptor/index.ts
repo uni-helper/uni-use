@@ -28,7 +28,7 @@ const originMethods = {} as Record<UniMethod, any>
  * @param method 方法名
  * @returns 包装后的方法
  */
-function wrappMethod(method: UniMethod): Uni[UniMethod] {
+function wrapMethod(method: UniMethod): Uni[UniMethod] {
   // 已包装过时不重复包装
   if (method in originMethods) {
     // 直接返回现有方法
@@ -42,7 +42,8 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
   type FN = typeof origin
 
   // 包装函数
-  uni[method] = ((...args: Parameters<FN>) => {
+  const uniRecord = uni as unknown as Record<string, unknown>
+  uniRecord[method] = (...args: Parameters<FN>) => {
     // 取当前方法的拦截器
     const interceptors = globalInterceptors[method] || {}
     // 本次生效的拦截器
@@ -57,84 +58,107 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
       effectInterceptors.push(interceptor)
     }
 
+    const invokeInterceptors = (
+      name: 'success' | 'fail' | 'complete',
+      ...callbackArgs: unknown[]
+    ): void => {
+      for (const interceptor of effectInterceptors) {
+        const callback = interceptor[name]
+        if (typeof callback === 'function') {
+          const call = callback as (...args: unknown[]) => unknown
+          call(...callbackArgs)
+        }
+      }
+    }
+
     /**
      * 判断函数是否符合异步函数的参数
      * 含 success / fail / complete 的调用不返回 Promise
      * @see https://uniapp.dcloud.net.cn/api/#api-promise-%E5%8C%96
      */
-    const hasAsyncOption = args.length === 1 && ((args[0] as any).success || (args[0] as any).fail || (args[0] as any).complete)
-
-    if (hasAsyncOption) {
+    const firstArg: unknown = args[0]
+    if (
+      args.length === 1
+      && typeof firstArg === 'object'
+      && firstArg !== null
+      && (
+        ('success' in firstArg && Boolean(firstArg.success))
+        || ('fail' in firstArg && Boolean(firstArg.fail))
+        || ('complete' in firstArg && Boolean(firstArg.complete))
+      )
+    ) {
       // 克隆一份再挂回调。避免修改调用方复用的对象。
-      const opt = { ...args[0] }
+      const opt: Record<string, unknown> = { ...firstArg }
 
       const oldSuccess = opt.success
-      opt.success = (result: any) => {
-        for (const interceptor of effectInterceptors) {
-          interceptor.success && interceptor.success(result)
+      opt.success = (...callbackArgs: unknown[]) => {
+        invokeInterceptors('success', callbackArgs[0])
+        if (typeof oldSuccess === 'function') {
+          const callback = oldSuccess as (...args: unknown[]) => unknown
+          callback(...callbackArgs)
         }
-        oldSuccess && oldSuccess(result)
       }
 
       const oldFail = opt.fail
-      opt.fail = (err: any) => {
-        for (const interceptor of effectInterceptors) {
-          interceptor.fail && interceptor.fail(err)
+      opt.fail = (...callbackArgs: unknown[]) => {
+        invokeInterceptors('fail', callbackArgs[0])
+        if (typeof oldFail === 'function') {
+          const callback = oldFail as (...args: unknown[]) => unknown
+          callback(...callbackArgs)
         }
-        oldFail && oldFail(err)
       }
 
       const oldComplete = opt.complete
-      opt.complete = () => {
-        for (const interceptor of effectInterceptors) {
-          interceptor.complete && interceptor.complete()
+      opt.complete = (...callbackArgs: unknown[]) => {
+        invokeInterceptors('complete')
+        if (typeof oldComplete === 'function') {
+          const callback = oldComplete as (...args: unknown[]) => unknown
+          callback(...callbackArgs)
         }
-        oldComplete && oldComplete()
       }
 
-      return (origin as any)(opt) // 保持和官方一致，不返回promise
+      const callOrigin = origin as unknown as (options: Record<string, unknown>) => unknown
+      return callOrigin(opt)
     }
-    else {
+
+    let result: unknown
+    try {
+      const callOrigin = origin as unknown as (...callArgs: Parameters<FN>) => unknown
+      result = callOrigin(...args)
+    }
+    catch (error) {
       try {
-        const result = (origin as any)(...args)
-
-        // 是 Promise
-        if (isThenable(result)) {
-          // 返回值是 Promise 时，把回调挂在它上面，并直接返回。
-          return result.then((res: any) => {
-            for (const interceptor of effectInterceptors) {
-              interceptor.success && interceptor.success(res)
-            }
-            return res
-          }).catch((err: any) => {
-            for (const interceptor of effectInterceptors) {
-              interceptor.fail && interceptor.fail(err)
-            }
-            return err
-          })
-        }
-
-        // 不是 Promise 且没有报错。执行 success 回调。
-        for (const interceptor of effectInterceptors) {
-          interceptor.success && interceptor.success(result)
-        }
-
-        return result
+        invokeInterceptors('fail', error)
       }
-      catch (err: any) { // only catch for not thenable
-        // 不是 Promise 且报错。执行 fail 回调。
-        for (const interceptor of effectInterceptors) {
-          interceptor.fail && interceptor.fail(err)
-        }
+      finally {
+        invokeInterceptors('complete')
       }
-      finally { // finally for ALL (thenable and normal)
-        // 无论是否 Promise 都执行 complete 回调。
-        for (const interceptor of effectInterceptors) {
-          interceptor.complete && interceptor.complete()
-        }
-      }
+      throw error
     }
-  }) as any
+
+    if (isThenable(result)) {
+      return Promise.resolve(result).then(
+        (res: unknown) => {
+          invokeInterceptors('success', res)
+          return res
+        },
+        (error: unknown) => {
+          invokeInterceptors('fail', error)
+          throw error
+        },
+      ).finally(() => {
+        invokeInterceptors('complete')
+      })
+    }
+
+    try {
+      invokeInterceptors('success', result)
+      return result
+    }
+    finally {
+      invokeInterceptors('complete')
+    }
+  }
 
   return uni[method]
 }
@@ -148,7 +172,7 @@ function wrappMethod(method: UniMethod): Uni[UniMethod] {
  */
 export function useInterceptor<F extends UniMethod>(method: F, interceptor: InterceptorOptions<F>): () => void {
   // 包装函数并注入拦截器
-  wrappMethod(method)
+  wrapMethod(method)
 
   globalInterceptors[method] = globalInterceptors[method] || {}
   const key = Math.random().toString(36).slice(-8)

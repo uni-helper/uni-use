@@ -59,6 +59,32 @@ describe('usePreferredDark', () => {
     expect(off).toHaveBeenCalledWith(7)
   })
 
+  it('osTheme 为空字符串时继续读 hostTheme', () => {
+    vi.spyOn(uni, 'getDeviceInfo').mockReturnValue(asDeviceInfo({ osTheme: '' }))
+    vi.spyOn(uni, 'getAppBaseInfo').mockReturnValue(asAppBaseInfo({ hostTheme: 'dark' }))
+    Object.assign(uni, {
+      onHostThemeChange: vi.fn(() => 8),
+      offHostThemeChange: vi.fn(),
+    })
+
+    const scope = effectScope()
+    const prefersDark = scope.run(() => usePreferredDark())!
+    scope.stop()
+
+    expect(prefersDark.value).toBe(true)
+  })
+
+  it('缺少 offThemeChange 时停止作用域不抛错', () => {
+    vi.spyOn(uni, 'getDeviceInfo').mockReturnValue(asDeviceInfo({}))
+    vi.spyOn(uni, 'getAppBaseInfo').mockReturnValue(asAppBaseInfo({ hostTheme: '' }))
+    delete (uni as unknown as Record<string, unknown>).offThemeChange
+
+    const scope = effectScope()
+    scope.run(() => usePreferredDark())
+
+    expect(() => scope.stop()).not.toThrow()
+  })
+
   it('uni-app-x 的 Web 和小程序用 hostTheme 初始化', () => {
     vi.spyOn(uni, 'getDeviceInfo').mockReturnValue(asDeviceInfo({}))
     vi.spyOn(uni, 'getAppBaseInfo').mockReturnValue(asAppBaseInfo({ hostTheme: 'dark' }))
