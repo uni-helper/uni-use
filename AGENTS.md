@@ -90,5 +90,5 @@ pnpm -C playground dev:h5   # 跑 playground，其它平台脚本见 playground/
 - **注释、JSDoc、提交信息和文档使用中文。** 行文按 ASD-STE100：短句、主动语态、一个句子表达一个意思。函数文件头部 JSDoc 写一句话说明和官方文档链接。
 - 提交遵循 Conventional Commits。没有钩子检查格式。`release.yml` 按 `feat`、`fix`、`docs` 和 `perf` 前缀提取发布说明。前缀写错的提交不会出现在 Release 里。
 - `UniUseAutoImports` 已标记 `@deprecated`。新代码用 `uniuseAutoImports()`。
-- `CHANGELOG.md` 由维护者手动补。发布流程不写它。`release.yml` 每次发布时临时生成提交摘录，作为 Release 正文。改版本号时同时补一节。
+- `CHANGELOG.md` 由维护者手动更新。发布新版本前，先手动补充对应版本的一节。发布流程不写它。`release.yml` 每次发布时临时生成提交摘录，作为 Release 正文。
 - 只支持 uni-app-x 蒸汽模式（vapor）和 TypeScript。不支持 uni-app-x VDOM 模式和 UTS。不要加入 `@dcloudio/uni-app-x` 依赖。
