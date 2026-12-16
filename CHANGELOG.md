@@ -1,5 +1,56 @@
 # 改动日志
 
+## 0.21.1 (2026-12-16)
+
+本版本修复请求、存储、拦截器、路由和 socket 的边界问题。请求、下载和上传的接口对标 `useAxios` 14.3.0。没有破坏性更新。
+
+### 新功能
+
+- feat: `useRequest`、`useDownloadFile` 和 `useUploadFile` 的接口对标 `@vueuse/integrations` 的 `useAxios` 14.3.0。
+- feat: `useRequest`、`useDownloadFile` 和 `useUploadFile` 新增 `abortPrevious` 选项，默认 `true`。设为 `false` 时，新任务不中止旧任务，旧任务的结果也不写入状态。
+- feat: `useRequest`、`useDownloadFile` 和 `useUploadFile` 的 `data` 类型由 `initialData` 决定。传入 `initialData` 时是 `Ref<T>`，否则是 `Ref<T | undefined>`。
+
+### 修复
+
+- fix: 修复 `useDownloadFile` 和 `useUploadFile` 的选项解析。修复前，传入第三个参数时选项被配置对象覆盖；只传配置对象和选项时，选项不生效。
+- fix: 修复空字符串 URL 没有以错误结束的问题。修复前，空字符串 URL 会继续调用原生 API。
+- fix: 修复无效 URL 时旧任务未被中止且状态未收尾的问题。现在无效 URL 的 `execute()` 遵守 `abortPrevious`，并重置 `isLoading` 和 `isAborted`。
+- fix: 修复同一 key 多次调用 `useStorage` 时，后一次调用的配置覆盖第一次的问题。现在第一次调用的配置决定数据行为。
+- fix: 修复 `useStorage` 共享数据的作用域生命周期。所有使用该 key 的组件卸载后，数据从共享表释放。新实例重新读取 storage。
+- fix: 修复 `useStorage` 读取对象值后立即写回 storage 的问题。
+- fix: 修复 `useStorage` 在同一 tick 修改对象深层属性后不写入 storage 的问题。
+- fix: 修复 `useStorage` 外部 `removeStorage` 或 `clearStorage` 后再次触发写入的问题。
+- fix: 修复 `useStorage`、`useClipboardData` 和 `useScreenBrightness` 初始化读取迟到时覆盖用户新值的问题。
+- fix: 修复 `useStorageSync` 在 key 缺失时把空字符串当作值的问题。现在缺失 key 使用初始值，已存储的空字符串保留。自定义 `storage` 没有 `getStorageInfoSync` 时，空字符串按缺失处理。
+- fix: 修复 `useStorageSync` 缓存 `uni` 方法导致后安装的拦截器不生效的问题。
+- fix: 修复 `useInterceptor` 吞掉同步异常和 Promise 拒绝的问题。现在异常和拒绝继续传给调用方。
+- fix: 修复 `useInterceptor` 的 `complete` 在 Promise 结束前执行的问题。现在 `complete` 在 Promise 结束后执行。
+- fix: 修复 `useInterceptor` 调用用户 `complete` 回调时丢弃结果参数的问题。
+- fix: 修复 `useInterceptor` 在入参为 `null` 时抛错的问题。
+- fix: 修复路由方法传入 `success` 或 `fail` 回调时 Promise 结果被回调返回值替换的问题。
+- fix: 修复 `useRouter` 未设置 `tabBarList` 时，回退跳转重复调用用户回调的问题。
+- fix: 修复低版本平台缺少网络 API 时 `useNetwork` 抛错的问题。缺少 `offNetworkStatusChange` 时，停止作用域不再抛错。
+- fix: 修复 `usePreferredDark` 的主题来源为空字符串时没有读取下一个来源的问题。
+- fix: 修复 `usePreferredDark` 缺少 `offThemeChange` 时停止作用域抛错的问题。
+- fix: 修复 `useSocket` 的 `close()` 没有立即把状态设为 `CLOSED` 的问题。现在 `close()` 同时清空待发消息，旧连接的缓冲消息不会发到新连接。
+- fix: 修复 `useSocket` 的 `autoReconnect.retries` 为数值时少重连一次的问题。`retries: 1` 现在重连一次。
+
+### 重构
+
+- refactor: `useStorage` 拆分为 `entry.ts` 和 `serializer.ts`。
+- refactor: `useClipboardData` 和 `useScreenBrightness` 共用 `createVersionedRef`。
+- refactor: `useRequest`、`useDownloadFile` 和 `useUploadFile` 共用选项类型和选项解析。
+
+### 构建
+
+- build: 删除 `devDependencies` 中重复声明的 `@dcloudio/uni-app`。该依赖已在 `dependencies` 中声明。
+
+### 文档与测试
+
+- docs: `useRequest`、`useDownloadFile` 和 `useUploadFile` 增加配置表，写明 `abortPrevious` 和 `initialData` 的类型行为。
+- docs: `useStorage` 增加共享配置和生命周期的说明。`useStorageSync` 增加空字符串的判断规则。
+- test: 新增 `useScreenBrightness` 和 `useStorageSync` 的测试文件。补充请求取消、存储共享、拦截器、路由和 socket 的边界测试。
+
 ## 0.21.0 (2026-12-06)
 
 本版本增加 uni-app-x 蒸汽模式支持，并修复状态机和拦截器的缺陷。没有破坏性更新。
